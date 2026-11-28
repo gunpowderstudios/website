@@ -159,7 +159,7 @@ body.dragging.from-page iframe{pointer-events:auto}
   <button id="headerDisconnect" class="secondary" hidden>Disconnect</button>
   <button id="headerDiscard" class="secondary" disabled>Discard</button>
   <button id="headerSave" disabled title="Save (Ctrl/⌘+S)">Save to GitHub</button>
-  <a href="../" target="_blank" rel="noopener">View website ↗</a>
+  <a id="backToPage" href="../" title="Leave the editor and see this page on the website">← Back to page</a>
  </div>
 </div>
 
@@ -342,6 +342,7 @@ function refresh(){
  $("libraryUpload").disabled=busy||!token;
  $("addVideo").disabled=busy||!pageDoc;
  listSections();
+ followPage();
  $("headerPage").disabled=busy;
  $("headerDisconnect").disabled=busy;
  $("headerDisconnect").hidden=!token;
@@ -372,7 +373,13 @@ const redo=()=>stepHistory(redoStack,undoStack);
 /* ---------- Preview ---------- */
 const siteRoot=()=>new URL("../",location.href);
 const pageBase=path=>new URL(path.replace(/index\.html$/,""),siteRoot()).href;
-function showPublicPreview(){frame.onload=null;frame.removeAttribute("srcdoc");frame.src=pageBase($("headerPage").value)}
+// The "Back to page" link and the editor's own address follow the chosen page, so a refresh stays on it.
+function followPage(){
+ const path=$("headerPage").value;
+ $("backToPage").href=pageBase(path);
+ history.replaceState(null,"","?page="+encodeURIComponent(path));
+}
+function showPublicPreview(){followPage();frame.onload=null;frame.removeAttribute("srcdoc");frame.src=pageBase($("headerPage").value)}
 function uploadFor(src){
  if(!src)return null;
  const url=new URL(src,pageBase(loaded.path));
@@ -1392,7 +1399,7 @@ async function openPage(){
  if(isDirty()&&!confirm("Discard unsaved changes and change page?")){$("headerPage").value=loaded.path;return}
  if(!token){showPublicPreview();return message("Showing page preview. Connect GitHub to edit.")}
  try{await load(path)}
- catch(error){if(loaded)$("headerPage").value=loaded.path;message("Could not load the page: "+explain(error),"error")}
+ catch(error){if(loaded)$("headerPage").value=loaded.path;followPage();message("Could not load the page: "+explain(error),"error")}
 }
 async function discard(){
  finishEditing();

@@ -86,6 +86,23 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
 #videoUrl{width:min(320px,60vw)}
 #floatingTools .tool-label{font-size:11px;color:#f2d0a7}
 #imageAlt{width:min(300px,60vw)}
+
+/* Picture library */
+#library{width:min(980px,calc(100% - 20px));height:min(760px,calc(100% - 40px));max-width:none;max-height:none;padding:0;border:1px solid #6b5744;border-radius:14px;background:#fffaf1;color:#241e17;box-shadow:0 24px 70px #0007}
+#library[open]{display:flex;flex-direction:column}
+#library::backdrop{background:#181410b3}
+.library-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #dbceb2}
+.library-head h2{font-size:1rem;margin:0;flex:1}
+#librarySearch{width:min(280px,100%)}
+#libraryNote{margin:0;padding:9px 16px 0;font-size:.78rem;color:#66594b}
+#libraryNote.error{color:#a12b20;font-weight:700}
+#libraryGrid{flex:1;list-style:none;margin:0;padding:12px 16px 18px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;align-content:start}
+#libraryGrid button{width:100%;display:flex;flex-direction:column;gap:6px;padding:6px;background:#fff;color:#241e17;border:1px solid #dbceb2;border-radius:10px;font-weight:600;font-size:.72rem;text-align:left}
+#libraryGrid button:hover{border-color:#f89317;box-shadow:0 0 0 2px #f89317}
+#libraryGrid button.in-use{border-color:#a62b22;box-shadow:0 0 0 3px #a62b22}
+#libraryGrid img{width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:6px;background:#e9e1d2}
+#libraryGrid span{overflow-wrap:anywhere;line-height:1.35}
+#libraryGrid em{font-style:normal;font-weight:800;color:#9a4b0a}
 @media(max-width:850px){.top-controls{width:100%}#floatingTools{gap:3px;padding:5px}#floatingTools button{padding:5px 7px}}
 </style>
 </head>
@@ -156,7 +173,8 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
    <button data-float="narrow" title="Narrower text box">Width −</button><button data-float="wide" title="Wider text box">Width +</button>
   </div>
   <div class="tool-image">
-   <button data-float="upload" title="Replace picture">📷 Replace</button>
+   <button data-float="upload" title="Upload a new picture from your computer">📷 Replace</button>
+   <button data-float="library" title="Use a picture that is already on the website">🖼 Library</button>
    <span class="tool-label">Width</span><input id="floatImageWidth" type="range" min="20" max="100" value="100" aria-label="Image width percentage">
    <button data-float="fit" title="Switch between showing the full picture and filling the frame">Fit / Fill</button>
    <span class="tool-label">Description</span><input id="imageAlt" type="text" aria-label="Image description (alt text)" placeholder="Describe what the picture shows">
@@ -211,6 +229,16 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
  </aside>
 </main>
 <input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif" hidden>
+
+<dialog id="library" aria-labelledby="libraryTitle">
+ <div class="library-head">
+  <h2 id="libraryTitle">Picture library</h2>
+  <input id="librarySearch" type="text" aria-label="Search pictures by name" placeholder="Search by name, e.g. cheese">
+  <button id="libraryClose" class="secondary" type="button">Close</button>
+ </div>
+ <p id="libraryNote" role="status"></p>
+ <ul id="libraryGrid"></ul>
+</dialog>
 
 <script src="../dev-tools.js"></script>
 <script>
@@ -911,6 +939,21 @@ async function encodeImage(file){
  if(blob.type!=="image/webp"&&file.type==="image/jpeg")blob=await encode("image/jpeg");
  return{blob,width:canvas.width,height:canvas.height,extension:{"image/webp":"webp","image/jpeg":"jpg"}[blob.type]||"png"};
 }
+function setPicture(id,src,previewSrc,width,height){
+ const target=items[id];
+ checkpoint();
+ // A link that only enlarges this picture should follow it. Links to pages and shops are left alone.
+ const link=target.closest("a[href]");
+ if(link&&IMAGE_LINK.test(link.getAttribute("href"))&&link.querySelectorAll("img").length===1){
+  link.setAttribute("href",src);views[id].closest("a")?.setAttribute("href",src);
+ }
+ for(const el of [target,views[id]]){
+  for(const attr of ["onerror","data-fallback","data-png","data-editor-tried","srcset"])el.removeAttribute(attr);
+  if(el.hasAttribute("width"))el.setAttribute("width",width);
+  if(el.hasAttribute("height"))el.setAttribute("height",height);
+ }
+ target.setAttribute("src",src);views[id].setAttribute("src",previewSrc);
+}
 async function replaceImage(file){
  const id=selected,target=items[id],page=loaded;
  if(!file||!target||target.tagName!=="IMG")return;
@@ -928,21 +971,75 @@ async function replaceImage(file){
   const upload={path,blob:image.blob,url:URL.createObjectURL(image.blob),uploaded:false};
   uploads.push(upload);
   const src="../".repeat(page.path.split("/").length-1)+path;
-  checkpoint();
-  // A link that only enlarges this picture should follow it. Links to pages and shops are left alone.
-  const link=target.closest("a[href]");
-  if(link&&IMAGE_LINK.test(link.getAttribute("href"))&&link.querySelectorAll("img").length===1){
-   link.setAttribute("href",src);views[id].closest("a")?.setAttribute("href",src);
-  }
-  for(const el of [target,views[id]]){
-   for(const attr of ["onerror","data-fallback","data-png","data-editor-tried","srcset"])el.removeAttribute(attr);
-   if(el.hasAttribute("width"))el.setAttribute("width",image.width);
-   if(el.hasAttribute("height"))el.setAttribute("height",image.height);
-  }
-  target.setAttribute("src",src);views[id].setAttribute("src",upload.url);
+  setPicture(id,src,upload.url,image.width,image.height);
   message("Picture ready ("+Math.round(image.blob.size/1024)+" KB) as "+path.split("/").pop()+". Check the description still matches, then save.","ok");
  }catch(error){message("Could not prepare the picture: "+explain(error),"error")}
  finally{busy=false;refresh()}
+}
+
+/* ---------- Picture library ---------- */
+let libraryTarget=null;    // the picture being changed: {id, element, page}
+// Every picture stored with the website, plus any added since it was last saved.
+async function sitePictures(){
+ const response=await fetch("https://api.github.com/repos/"+OWNER+"/"+REPO+"/git/trees/"+BRANCH+"?recursive=1",{cache:"no-store",
+  headers:{"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}});
+ let json={};try{json=await response.json()}catch{}
+ if(!response.ok){const error=Error((json.message||"GitHub request failed")+" ("+response.status+")");error.status=response.status;throw error}
+ // Left out: social sharing copies, browser icons and the empty "Your picture here" box.
+ const paths=new Set(json.tree.filter(f=>f.type==="blob").map(f=>f.path).filter(p=>p.startsWith("images/")&&IMAGE_LINK.test(p)&&!/^images\/(share\/|favicon|apple-touch-icon|section-placeholder)/.test(p)));
+ uploads.forEach(u=>paths.add(u.path));
+ // Where a picture is stored as both PNG and WebP, show it once.
+ const list=[...paths].filter(p=>!(/\.png$/i.test(p)&&paths.has(p.replace(/png$/i,"webp"))));
+ const rank=p=>p.startsWith("images/uploads/")?0:1;
+ return list.sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b));
+}
+function libraryMessage(text,type=""){$("libraryNote").textContent=text;$("libraryNote").className=type}
+function filterLibrary(){
+ const words=$("librarySearch").value.toLowerCase().split(/[\s-]+/).filter(Boolean);
+ let shown=0;
+ for(const li of $("libraryGrid").children){
+  li.hidden=!words.every(w=>li.dataset.name.includes(w));
+  if(!li.hidden)shown++;
+ }
+ if($("libraryGrid").children.length)libraryMessage(shown?"Click a picture to use it. Nothing changes on the website until you save.":"No picture names match your search.");
+}
+async function openLibrary(){
+ const element=items[selected];
+ if(!element||element.tagName!=="IMG")return;
+ const target=libraryTarget={id:selected,element,page:loaded};
+ $("librarySearch").value="";$("libraryGrid").replaceChildren();libraryMessage("Loading pictures…");
+ $("library").showModal();
+ try{
+  const paths=await sitePictures();
+  if(libraryTarget!==target||!$("library").open)return;
+  const current=new URL(element.getAttribute("src")||"",pageBase(loaded.path)).pathname;
+  for(const path of paths){
+   const li=document.createElement("li"),button=document.createElement("button"),img=document.createElement("img"),name=document.createElement("span");
+   const file=path.split("/").pop(),upload=uploads.find(u=>u.path===path),address=new URL(path,siteRoot());
+   li.dataset.name=file.toLowerCase();button.type="button";button.dataset.path=path;
+   img.loading="lazy";img.alt="";
+   // A picture saved in the last few minutes may not be on the preview website yet.
+   img.onerror=()=>{img.onerror=null;img.src="https://raw.githubusercontent.com/"+OWNER+"/"+REPO+"/"+BRANCH+"/"+path};
+   img.src=upload?upload.url:address.href;
+   name.textContent=file;
+   if(address.pathname===current){button.classList.add("in-use");name.append(" ",Object.assign(document.createElement("em"),{textContent:"· Current"}))}
+   if(upload&&!upload.uploaded)name.append(" ",Object.assign(document.createElement("em"),{textContent:"· Not saved yet"}));
+   button.append(img,name);li.append(button);$("libraryGrid").append(li);
+  }
+  filterLibrary();
+ }catch(error){libraryMessage("Could not load the pictures. "+explain(error),"error")}
+}
+async function usePicture(button){
+ const target=libraryTarget,path=button.dataset.path;
+ if(!target||busy)return;
+ const picture=new Image();picture.src=button.querySelector("img").src;
+ try{await picture.decode()}catch{return libraryMessage("That picture could not be opened. Please try another.","error")}
+ if(libraryTarget!==target||!$("library").open)return;
+ $("library").close();
+ if(loaded!==target.page||items[target.id]!==target.element)return message("The page changed, so nothing was replaced. Click the picture and try again.","error");
+ setPicture(target.id,"../".repeat(loaded.path.split("/").length-1)+path,picture.src,picture.naturalWidth,picture.naturalHeight);
+ select(target.id);refresh();
+ message("Picture changed to "+path.split("/").pop()+". Check the description still matches, then save.","ok");
 }
 
 /* ---------- Page SEO ---------- */
@@ -1063,6 +1160,7 @@ function disconnect(){
 function shortcuts(e){
  if(!(e.ctrlKey||e.metaKey))return;
  const key=e.key.toLowerCase();
+ if($("library").open){if(key==="s")e.preventDefault();return}
  if(key==="s"){e.preventDefault();save()}
  else if((key==="z"||key==="y")&&!editing&&!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)){
   e.preventDefault();if(key==="y"||e.shiftKey)redo();else undo();
@@ -1114,12 +1212,17 @@ $("imageAlt").oninput=()=>{
  for(const el of [items[selected],views[selected]])el.setAttribute("alt",$("imageAlt").value);
  refresh();
 };
+$("libraryClose").onclick=()=>$("library").close();
+$("librarySearch").oninput=filterLibrary;
+$("libraryGrid").onclick=e=>{const b=e.target.closest("button[data-path]");if(b)usePicture(b)};
+$("library").onclick=e=>{if(e.target===$("library"))$("library").close()};  // click outside to close
 $("imageFile").onchange=async e=>{const file=e.target.files[0];e.target.value="";await replaceImage(file)};
 $("floatingTools").addEventListener("click",event=>{
  const button=event.target.closest("button[data-float]");
  if(!button||selected<0||busy)return;
  const action=button.dataset.float;
  if(action==="upload")return $("imageFile").click();
+ if(action==="library")return openLibrary();
  if(action==="edit")return startEditing(selected);
  if(action==="section"){
   const index=sectionsOf(pageDoc).findIndex(section=>section.contains(items[selected]));

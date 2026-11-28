@@ -26,7 +26,7 @@ Nothing here happens without Tim's explicit permission. The WordPress site stays
 Same address on the new site: `/`, `/bag-of-dungeon/`, `/book-of-dungeon/`, `/bag-of-dungeon-2/`,
 `/bag-of-dungeon-legends/`, `/bodfigures/`, `/7moons/`, `/storytokens/`,
 `/the-first-chronicle-secrets-of-the-ancients/`, `/the-second-chronicle-the-darkness/`, `/the-third-chronicle-might-of-the-shadow-army/`, `/the-fourth-chronicle-a-cure-for-the-king/`,
-`/kastles-card-game/`, `/rabbito/`, `/cheese/`, `/coming-soon/`, `/about-us/`, `/contact-us/`, `/shop/`, `/wholesale-board-games/`, `/apps/`.
+`/kastles-card-game/`, `/rabbito/`, `/cheese/`, `/coming-soon/`, `/apoc/`, `/about-us/`, `/contact-us/`, `/shop/`, `/wholesale-board-games/`, `/apps/`.
 
 Everything else is being retired. Add these as 301 redirects in Cloudflare:
 

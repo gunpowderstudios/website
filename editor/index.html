@@ -23,7 +23,7 @@ input[type=text],input[type=password],textarea,select{border:1px solid #cbbca7;b
 .header h1{font-size:1rem;margin:0}.header h1 small{font-weight:600;color:#d8cbb7;margin-left:6px}
 .header a{color:#fff2dc;text-decoration:none;font-weight:700;font-size:.85rem}
 .top-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.top-controls select{min-width:165px}
+.top-controls select{width:210px;min-width:165px}.top-controls button{padding-inline:10px}
 .panel{display:none;flex-wrap:wrap;align-items:center;gap:8px;background:#fff8e6;padding:10px 15px;color:#2b241b;border-bottom:1px solid #dbceb2}
 .panel.open{display:flex}
 .panel label{font-size:.78rem;font-weight:800}
@@ -87,6 +87,17 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
 #floatingTools .tool-label{font-size:11px;color:#f2d0a7}
 #imageAlt{width:min(300px,60vw)}
 
+/* Drag and snap */
+#palette{display:flex;flex-direction:column;gap:6px;border:1px dashed #b99c74;border-radius:10px;padding:9px;background:#fff}
+#palette strong{font-size:.78rem}
+#palette div{display:flex;gap:6px}
+#palette button{flex:1;padding:9px 4px;background:#eee5d5;color:#2c2317;cursor:grab;touch-action:none;user-select:none}
+#floatingTools button[data-float=move]{cursor:grab;touch-action:none;user-select:none;background:#1f5f9e;border-color:#4a8bd0}
+body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
+body.dragging iframe{pointer-events:none}
+body.dragging.from-page iframe{pointer-events:auto}
+#dragGhost{position:fixed;z-index:200;pointer-events:none;background:#0a6fd6;color:#fff;font-size:.8rem;font-weight:800;padding:7px 11px;border-radius:8px;box-shadow:0 6px 20px #0006;white-space:nowrap}
+
 /* Picture library */
 #library{width:min(980px,calc(100% - 20px));height:min(760px,calc(100% - 40px));max-width:none;max-height:none;padding:0;border:1px solid #6b5744;border-radius:14px;background:#fffaf1;color:#241e17;box-shadow:0 24px 70px #0007}
 #library[open]{display:flex;flex-direction:column}
@@ -127,6 +138,7 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
    <option value="rabbito/index.html">Rabbito</option>
    <option value="cheese/index.html">Who Stole My Cheese?</option>
    <option value="coming-soon/index.html">Coming Soon</option>
+   <option value="apoc/index.html">APOC</option>
    <option value="about-us/index.html">About Us</option>
    <option value="contact-us/index.html">Contact Us</option>
    <option value="shop/index.html">Shop</option>
@@ -136,6 +148,7 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
   <button id="viewToggle" class="secondary" aria-pressed="false" title="Preview at phone width">📱 Mobile</button>
   <button id="sectionsButton" class="secondary" disabled aria-pressed="false" title="Sections of this page, and the modules inside them">▤ Sections</button>
   <button id="videoButton" class="secondary" disabled title="Add a YouTube video">▶ Video</button>
+  <button id="libraryButton" class="secondary" disabled title="See and upload the website's pictures">🖼 Library</button>
   <button id="seoButton" class="secondary" disabled title="Page title and search description">Page SEO</button>
   <button id="undo" class="secondary" disabled title="Undo (Ctrl/⌘+Z)">↶ Undo</button>
   <button id="redo" class="secondary" disabled title="Redo (Ctrl/⌘+Shift+Z)">↷ Redo</button>
@@ -172,6 +185,7 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
    <button data-float="smaller" title="Smaller text">A−</button><button data-float="bigger" title="Bigger text">A+</button>
    <button data-float="narrow" title="Narrower text box">Width −</button><button data-float="wide" title="Wider text box">Width +</button>
   </div>
+  <button data-float="move" title="Hold and drag to move this somewhere else">✥ Move</button>
   <div class="tool-image">
    <button data-float="upload" title="Upload a new picture from your computer">📷 Replace</button>
    <button data-float="library" title="Use a picture that is already on the website">🖼 Library</button>
@@ -197,6 +211,11 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
  <aside id="sectionsPanel" aria-label="Page sections">
   <h2>Page sections</h2>
   <p>Top to bottom. Click a name to find it on the page. Press Modules to see what is inside a section. Hidden sections look faded here and visitors do not see them. Changes can be undone.</p>
+  <div id="palette">
+   <strong>Drag onto the page</strong>
+   <div><button type="button" data-new="text">✥ Text</button><button type="button" data-new="heading">✥ Heading</button><button type="button" data-new="picture">✥ Picture</button></div>
+   <p>A blue line shows where it will land: inside a section, or between two for a new section. You can drag text and pictures already on the page too.</p>
+  </div>
   <label>New section style
    <select id="newSection">
     <option value="text">Heading and text</option>
@@ -230,11 +249,15 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
 </main>
 <input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif" hidden>
 
+<div id="dragGhost" hidden></div>
+
 <dialog id="library" aria-labelledby="libraryTitle">
  <div class="library-head">
   <h2 id="libraryTitle">Picture library</h2>
   <input id="librarySearch" type="text" aria-label="Search pictures by name" placeholder="Search by name, e.g. cheese">
+  <button id="libraryUpload" type="button" title="Add pictures from your computer to the library">⬆ Upload pictures</button>
   <button id="libraryClose" class="secondary" type="button">Close</button>
+  <input id="libraryFiles" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif" multiple hidden>
  </div>
  <p id="libraryNote" role="status"></p>
  <ul id="libraryGrid"></ul>
@@ -312,6 +335,8 @@ function refresh(){
  $("seoButton").disabled=!pageDoc;
  $("sectionsButton").disabled=!pageDoc;
  $("videoButton").disabled=!pageDoc;
+ $("libraryButton").disabled=!pageDoc||!token;
+ $("libraryUpload").disabled=busy||!token;
  $("addVideo").disabled=busy||!pageDoc;
  listSections();
  $("headerPage").disabled=busy;
@@ -403,7 +428,18 @@ function bindPreview(d){
   img.addEventListener("error",()=>repairImage(img));
   if(img.complete&&!img.naturalWidth)repairImage(img);
  });
+ d.addEventListener("pointerdown",e=>{
+  dropClick=false;
+  const el=e.target.closest("[data-editor-id]");
+  if(!el||el.isContentEditable||e.button!==0||e.pointerType==="touch"||!token||busy)return;
+  beginDrag({fromPage:true,id:Number(el.dataset.editorId)},...framePoint(e));
+ },true);
+ d.addEventListener("pointermove",e=>{if(drag?.fromPage)dragMove(...framePoint(e),e.buttons)},true);
+ d.addEventListener("pointerup",()=>{if(drag?.fromPage)endDrag(true)},true);
+ d.addEventListener("pointercancel",()=>{if(drag?.fromPage)endDrag(false)},true);
+ d.addEventListener("selectstart",e=>{if(drag)e.preventDefault()},true);
  const click=e=>{
+  if(dropClick){dropClick=false;e.preventDefault();e.stopPropagation();return}  // the end of a drag is not a click
   const control=e.target.closest(".hero-prev,.hero-next,.hero-dot");
   if(control){
    e.preventDefault();finishEditing();clearSelection();
@@ -433,6 +469,7 @@ function bindPreview(d){
  d.addEventListener("input",()=>commitText(),true);
  d.addEventListener("focusout",e=>{if(editing&&e.target===views[editing.id])finishEditing()},true);
  d.addEventListener("keydown",e=>{
+  if(drag?.active&&e.key==="Escape"){e.preventDefault();return endDrag(false)}
   if(editing){
    if(e.key==="Escape"||(e.key==="Enter"&&(e.ctrlKey||e.metaKey))){e.preventDefault();finishEditing();return}
    if(e.key==="Enter"){e.preventDefault();insertBreak(d);return}
@@ -512,6 +549,7 @@ function select(id){
   $("floatHeading").hidden=!/^(H[1-4]|P)$/.test(el.tagName);
   $("floatHeading").value=el.tagName;
  }
+ bar.querySelector("[data-float=move]").hidden=!movableUnit(el);
  positionToolbar();
 }
 function positionToolbar(){
@@ -939,6 +977,12 @@ async function encodeImage(file){
  if(blob.type!=="image/webp"&&file.type==="image/jpeg")blob=await encode("image/jpeg");
  return{blob,width:canvas.width,height:canvas.height,extension:{"image/webp":"webp","image/jpeg":"jpg"}[blob.type]||"png"};
 }
+// A name in the uploads folder that no other picture is using.
+async function freePath(name,extension){
+ let path="images/uploads/"+name+"."+extension,n=1;
+ while(uploads.some(u=>u.path===path)||await pictureExists(path))path="images/uploads/"+name+"-"+(++n)+"."+extension;
+ return path;
+}
 function setPicture(id,src,previewSrc,width,height){
  const target=items[id];
  checkpoint();
@@ -965,8 +1009,7 @@ async function replaceImage(file){
   const folder=page.path==="index.html"?"home":page.path.split("/").slice(-2)[0];
   let name=slugify(file.name.replace(/\.[^.]+$/,"")).slice(0,60)||"image";
   if(folder!=="home"&&!name.startsWith(folder))name=folder+"-"+name;
-  let path="images/uploads/"+name+"."+image.extension,n=1;
-  while(uploads.some(u=>u.path===path)||await pictureExists(path))path="images/uploads/"+name+"-"+(++n)+"."+image.extension;
+  const path=await freePath(name,image.extension);
   if(loaded!==page||items[id]!==target)return;
   const upload={path,blob:image.blob,url:URL.createObjectURL(image.blob),uploaded:false};
   uploads.push(upload);
@@ -990,7 +1033,9 @@ async function sitePictures(){
  uploads.forEach(u=>paths.add(u.path));
  // Where a picture is stored as both PNG and WebP, show it once.
  const list=[...paths].filter(p=>!(/\.png$/i.test(p)&&paths.has(p.replace(/png$/i,"webp"))));
- const rank=p=>p.startsWith("images/uploads/")?0:1;
+ // Added just now (newest first), then earlier uploads, then the original site pictures.
+ const recent=uploads.map(u=>u.path);
+ const rank=p=>recent.includes(p)?-1-recent.indexOf(p):p.startsWith("images/uploads/")?0:1;
  return list.sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b));
 }
 function libraryMessage(text,type=""){$("libraryNote").textContent=text;$("libraryNote").className=type}
@@ -1001,19 +1046,24 @@ function filterLibrary(){
   li.hidden=!words.every(w=>li.dataset.name.includes(w));
   if(!li.hidden)shown++;
  }
- if($("libraryGrid").children.length)libraryMessage(shown?"Click a picture to use it. Nothing changes on the website until you save.":"No picture names match your search.");
+ if($("libraryGrid").children.length&&!busy)libraryMessage(!shown?"No picture names match your search.":libraryTarget.element?"Click a picture to use it. Nothing changes on the website until you save.":"These are the website's pictures. To put one on a page, click a picture on the page, then press Library.");
 }
 async function openLibrary(){
- const element=items[selected];
- if(!element||element.tagName!=="IMG")return;
- const target=libraryTarget={id:selected,element,page:loaded};
- $("librarySearch").value="";$("libraryGrid").replaceChildren();libraryMessage("Loading pictures…");
+ if(!pageDoc||!token)return;
+ const element=items[selected]?.tagName==="IMG"?items[selected]:null;
+ libraryTarget={id:selected,element,page:loaded};
+ $("librarySearch").value="";$("libraryGrid").replaceChildren();
  $("library").showModal();
+ await fillLibrary();
+}
+async function fillLibrary(){
+ const target=libraryTarget;
+ if(!$("libraryGrid").children.length)libraryMessage("Loading pictures…");
  try{
   const paths=await sitePictures();
   if(libraryTarget!==target||!$("library").open)return;
-  const current=new URL(element.getAttribute("src")||"",pageBase(loaded.path)).pathname;
-  for(const path of paths){
+  const current=target.element&&new URL(target.element.getAttribute("src")||"",pageBase(loaded.path)).pathname;
+  $("libraryGrid").replaceChildren(...paths.map(path=>{
    const li=document.createElement("li"),button=document.createElement("button"),img=document.createElement("img"),name=document.createElement("span");
    const file=path.split("/").pop(),upload=uploads.find(u=>u.path===path),address=new URL(path,siteRoot());
    li.dataset.name=file.toLowerCase();button.type="button";button.dataset.path=path;
@@ -1024,14 +1074,41 @@ async function openLibrary(){
    name.textContent=file;
    if(address.pathname===current){button.classList.add("in-use");name.append(" ",Object.assign(document.createElement("em"),{textContent:"· Current"}))}
    if(upload&&!upload.uploaded)name.append(" ",Object.assign(document.createElement("em"),{textContent:"· Not saved yet"}));
-   button.append(img,name);li.append(button);$("libraryGrid").append(li);
-  }
+   button.append(img,name);li.append(button);return li;
+  }));
   filterLibrary();
  }catch(error){libraryMessage("Could not load the pictures. "+explain(error),"error")}
+}
+// Pictures added here go straight to GitHub, so they are there for any page.
+async function uploadToLibrary(files){
+ if(busy||!token||!files.length)return;
+ busy=true;refresh();
+ let added=0;const problems=[];
+ for(const [i,file] of files.entries()){
+  libraryMessage("Uploading picture "+(i+1)+" of "+files.length+": "+file.name+"…");
+  try{
+   if(file.size>25*1024*1024)throw Error("it is larger than 25MB");
+   const image=await encodeImage(file);
+   const path=await freePath(slugify(file.name.replace(/\.[^.]+$/,"")).slice(0,60)||"image",image.extension);
+   await github(path,"PUT",{message:"Add website image "+path.split("/").pop(),content:toBase64(await image.blob.arrayBuffer()),branch:BRANCH});
+   uploads.push({path,blob:image.blob,url:URL.createObjectURL(image.blob),uploaded:true});added++;
+  }catch(error){
+   problems.push(file.name+" ("+explain(error)+")");
+   if(error.status===401||error.status===403)break;
+  }
+ }
+ busy=false;refresh();
+ $("librarySearch").value="";
+ if($("library").open)await fillLibrary();
+ const summary=(added===1?"1 picture":added+" pictures")+" added to the library."+(problems.length?" Could not add: "+problems.join("; "):"");
+ libraryMessage(summary,problems.length?"error":"");
+ message(summary,problems.length?"error":"ok");
+ $("libraryGrid").scrollTop=0;
 }
 async function usePicture(button){
  const target=libraryTarget,path=button.dataset.path;
  if(!target||busy)return;
+ if(!target.element)return libraryMessage("To use this one, close the library, click a picture on the page, then press Library.");
  const picture=new Image();picture.src=button.querySelector("img").src;
  try{await picture.decode()}catch{return libraryMessage("That picture could not be opened. Please try another.","error")}
  if(libraryTarget!==target||!$("library").open)return;
@@ -1040,6 +1117,169 @@ async function usePicture(button){
  setPicture(target.id,"../".repeat(loaded.path.split("/").length-1)+path,picture.src,picture.naturalWidth,picture.naturalHeight);
  select(target.id);refresh();
  message("Picture changed to "+path.split("/").pop()+". Check the description still matches, then save.","ok");
+}
+
+/* ---------- Drag and snap ---------- */
+// Things are always dropped into the page's own layout, never at a free position, so phones keep working.
+let drag=null;             // {kind} for a new box, or {unit} / {id} for one already on the page
+let dropClick=false;
+const WORDS="p,h1,h2,h3,h4,h5,h6,blockquote,address,.eyebrow,.kicker";
+// The box that moves when this element is dragged, or null if it belongs to a fixed design.
+function movableUnit(el){
+ if(!el)return null;
+ const section=sectionsOf(pageDoc).find(s=>s.contains(el));
+ if(!section||el===section||!modulesOf(section))return null;          // the slideshow stays as it is
+ if(!(el.tagName==="IMG"||isVideo(el)||el.matches(WORDS))||el.closest("ul,ol,dl,table,figcaption"))return null;
+ let unit=el;
+ if(!isText(el))for(let up=unit.parentElement;up!==section&&(up.matches(FRAMES)||/^(A|PICTURE|FIGURE)$/.test(up.tagName))&&blocks(up).length===1&&!plainText(up).trim();up=up.parentElement)unit=up;
+ return unit.parentElement.closest("a")?null:unit;                    // parts of a clickable card stay together
+}
+// Where a drop at this point of the preview would put things.
+function dropTarget(x,y,moving){
+ const d=frame.contentDocument,header=d?.querySelector("header");
+ if(!d||y<Math.max(0,header?.getBoundingClientRect().bottom||0))return null;
+ const seen=el=>inPreview(el)?.getBoundingClientRect();
+ const all=sectionsOf(pageDoc).map((section,index)=>({section,index,r:seen(section)})).filter(s=>s.r&&s.r.height);
+ if(!all.length)return null;
+ const between=(s,after)=>({between:true,section:s.section,after,line:{x:0,y:after?s.r.bottom:s.r.top,w:d.documentElement.clientWidth}});
+ const here=all.find(s=>y<s.r.bottom);
+ if(!here)return between(all[all.length-1],true);
+ const edge=Math.min(40,here.r.height*.2);
+ if(y<here.r.top+edge)return between(here,false);
+ if(y>here.r.bottom-edge)return between(here,true);
+ const columns=(modulesOf(here.section)||[]).map(c=>({...c,r:seen(c.box)})).filter(c=>c.r&&c.r.height&&!(moving&&moving.contains(c.box)));
+ if(!columns.length)return between(here,y>(here.r.top+here.r.bottom)/2);
+ const away=r=>Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom));
+ const column=columns.sort((a,b)=>away(a.r)-away(b.r))[0];
+ const parts=column.modules.map(el=>({el,r:seen(el)})).filter(m=>m.r&&m.r.height&&m.el!==moving);
+ const next=parts.find(m=>y<(m.r.top+m.r.bottom)/2),last=parts[parts.length-1];
+ const lineY=next?next.r.top-7:last?last.r.bottom+7:column.r.top+7;
+ return{between:false,section:here.section,box:column.box,before:next?.el||null,line:{x:column.r.left,y:lineY,w:column.r.width}};
+}
+// True when dropping here would leave the box exactly where it is.
+function staysPut(target,unit){
+ if(!unit||target.between||unit.parentElement!==target.box)return false;
+ const rest=blocks(target.box),following=rest[rest.indexOf(unit)+1]||null;
+ return target.before===following;
+}
+function framePoint(e){const r=frame.getBoundingClientRect();return[r.left+e.clientX,r.top+e.clientY]}
+function beginDrag(what,x,y){
+ drag={...what,startX:x,startY:y,x,y,active:false,target:null};
+}
+function dragMove(x,y,buttons){
+ if(!drag)return;
+ if(buttons===0)return endDrag(false);                  // the button was let go somewhere we could not see
+ drag.x=x;drag.y=y;
+ if(!drag.active){
+  if(Math.hypot(x-drag.startX,y-drag.startY)<7)return;
+  finishEditing();
+  if(drag.id!==undefined){
+   drag.unit=movableUnit(items[drag.id]);
+   if(!drag.unit){drag=null;dropClick=true;return message("That is part of a fixed design (the slideshow, a card or a list), so it cannot be dragged.")}
+  }
+  drag.active=true;
+  clearSelection();
+  frame.contentDocument.getSelection().removeAllRanges();
+  document.body.classList.add("dragging");document.body.classList.toggle("from-page",!!drag.fromPage);
+  if(drag.fromPage)frame.contentDocument.documentElement.style.cursor="grabbing";
+  if(drag.unit)inPreview(drag.unit)?.style.setProperty("opacity",".35");
+  const name=drag.kind||(drag.unit.matches(WORDS)?"text":isVideo(drag.unit)?"video":"picture");
+  drag.label=(drag.kind?"New ":"Move ")+name;
+  $("dragGhost").hidden=false;
+  message("Drop it where the blue line shows. Press Esc to cancel.");
+  requestAnimationFrame(dragScroll);
+ }
+ showDrop();
+}
+function showDrop(){
+ const d=frame.contentDocument,r=frame.getBoundingClientRect(),panel=$("sectionsPanel").getBoundingClientRect();
+ const over=drag.x>=r.left&&drag.x<=r.right&&drag.y>=r.top&&drag.y<=r.bottom&&!(panel.width&&drag.x>=panel.left&&drag.x<=panel.right&&drag.y>=panel.top);
+ drag.target=over?dropTarget(drag.x-r.left,drag.y-r.top,drag.unit):null;
+ const ghost=$("dragGhost");ghost.textContent=drag.label;
+ ghost.style.left=Math.min(drag.x+14,innerWidth-ghost.offsetWidth-4)+"px";ghost.style.top=(drag.y+16)+"px";
+ let line=d.getElementById("gs-drop");
+ if(!drag.target){line?.remove();return}
+ if(!line){
+  line=d.createElement("div");line.id="gs-drop";line.append(d.createElement("span"));
+  line.style.cssText="position:fixed;height:6px;border-radius:6px;background:#0a84ff;box-shadow:0 0 0 2px #fff;z-index:2147483647;pointer-events:none";
+  line.firstChild.style.cssText="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#0a84ff;color:#fff;font:800 13px system-ui,sans-serif;letter-spacing:0;text-transform:none;padding:4px 12px;border-radius:999px;border:2px solid #fff;white-space:nowrap";
+  d.body.append(line);
+ }
+ const t=drag.target,width=Math.max(60,Math.min(t.line.w,d.documentElement.clientWidth));
+ line.style.left=t.line.x+"px";line.style.width=width+"px";
+ line.style.top=Math.max(3,Math.min(t.line.y-3,r.height-9))+"px";
+ line.firstChild.textContent=staysPut(t,drag.unit)?"Stays here":t.between?"New section here":drag.kind?"Add here":"Move here";
+}
+// Scrolls the page while something is held near the top or bottom of the preview.
+function dragScroll(){
+ if(!drag?.active)return;
+ const r=frame.getBoundingClientRect(),top=r.top+(frame.contentDocument.querySelector("header")?.offsetHeight||0);
+ if(drag.x>=r.left&&drag.x<=r.right){
+  const step=drag.y<top+45?-1:drag.y>r.bottom-55?1:0;
+  if(step){frame.contentWindow.scrollBy({top:step*14,behavior:"instant"});showDrop()}
+ }
+ requestAnimationFrame(dragScroll);
+}
+function endDrag(drop){
+ const done=drag;drag=null;
+ if(!done)return;
+ if(!done.active){
+  if(drop&&!done.fromPage)message(done.kind?"Hold this button and drag it onto the page.":"Hold ✥ Move and drag to where you want it.");
+  return;
+ }
+ dropClick=!!done.fromPage;
+ document.body.classList.remove("dragging","from-page");$("dragGhost").hidden=true;
+ const d=frame.contentDocument;
+ d.getElementById("gs-drop")?.remove();d.documentElement.style.cursor="";
+ if(done.unit)inPreview(done.unit)?.style.removeProperty("opacity");
+ if(!drop||!done.target)return message("Nothing was moved.");
+ if(staysPut(done.target,done.unit))return message("Left where it was.");
+ placeBox(done.target,done.kind,done.unit);
+}
+function placeBox(target,kind,unit){
+ if(busy||!pageDoc||!token)return;
+ const dark=!target.between&&darkOnDark(target.section);
+ const from=unit&&sectionsOf(pageDoc).find(s=>s.contains(unit));
+ checkpoint();lastCheckpoint="";
+ let el=unit;
+ if(kind){
+  el=newModule(kind);
+  if(target.between&&kind==="heading"){const h2=pageDoc.createElement("h2");h2.className=el.className;h2.textContent=el.textContent;el=h2}
+ }
+ if(target.between){
+  const section=newSection("text"),holder=section.querySelector(".gs-wrap>div");
+  if(unit){ensureModuleStyles();el.classList.add("gs-module")}
+  holder.replaceChildren(el);
+  target.section[target.after?"after":"before"](section);
+ }else{
+  ensureModuleStyles();
+  const stack=stackFor(target.box);
+  if(target.before)target.before.before(el);else stack.append(el);
+  if(el.tagName==="IMG"||el.matches(WORDS))el.classList.add("gs-module");else addGap(el);
+ }
+ // Whatever has been moved must shrink to fit its new home, especially on phones.
+ ensureStyles("gs-move-styles","main .gs-moved{min-width:0;max-width:100%}main .gs-moved img,main img.gs-moved{display:block;max-width:100%;height:auto}main :has(>.gs-moved)>*{min-width:0}");
+ el.classList.add("gs-moved");
+ // Words stay readable when they move between light and dark backgrounds.
+ if(el.matches(WORDS)){
+  const light="rgb(246, 234, 214)";
+  if(dark)el.style.color=light;else if(el.style.color===light)el.style.color="";
+  if(!el.getAttribute("style"))el.removeAttribute("style");
+ }
+ // A section added in the editor is removed once nothing is left in it.
+ if(from&&!from.contains(el)&&from.matches(".gs-section")&&!from.querySelector("img,a,iframe,.gs-video")&&!from.textContent.trim())from.remove();
+ if(protectedParts(pageDoc)!==loaded.guard){
+  pageDoc=parse("<!doctype html>"+undoStack.pop());openSection=null;pickedModule=null;render(true);refresh();
+  return message("Not moved: that would change an Amazon or Etsy button.","error");
+ }
+ const home=sectionsOf(pageDoc).find(s=>s.contains(el));
+ currentSection=sectionsOf(pageDoc).indexOf(home);
+ if(openSection&&openSection!==home)openSection=null;
+ pickedModule=openSection?moduleContaining(home,el):null;
+ const list=editableList(pageDoc);
+ selected=list.indexOf(el);if(selected<0)selected=list.findIndex(x=>el.contains(x));
+ render(true);fillSeo();refresh();
+ message(!kind?"Moved. Check Mobile view too, then save. Undo puts it back.":kind==="picture"?"Picture space added. Press Replace or Library to choose a picture.":(kind==="heading"?"Heading":"Text")+" added. Double-click it to write.","ok");
 }
 
 /* ---------- Page SEO ---------- */
@@ -1085,7 +1325,7 @@ async function load(path){
   undoStack=[];redoStack=[];editing=null;slide=0;currentSection=-1;openSection=null;pickedModule=null;
   $("headerPage").value=path;
   render();fillSeo();
-  message("Page loaded. Click text or a picture to select it; double-click text to type.","ok");
+  message("Page loaded. Click text or a picture to select it, double-click text to type, or drag it to move it.","ok");
  }finally{busy=false;refresh()}
 }
 async function openPage(){
@@ -1212,6 +1452,26 @@ $("imageAlt").oninput=()=>{
  for(const el of [items[selected],views[selected]])el.setAttribute("alt",$("imageAlt").value);
  refresh();
 };
+$("palette").addEventListener("pointerdown",e=>{
+ const b=e.target.closest("button[data-new]");
+ if(!b||e.button!==0||busy||!pageDoc)return;
+ e.preventDefault();
+ if(!token)return message("Connect GitHub to edit this page.");
+ beginDrag({kind:b.dataset.new},e.clientX,e.clientY);
+});
+$("floatingTools").addEventListener("pointerdown",e=>{
+ if(!e.target.closest("button[data-float=move]")||e.button!==0||selected<0||busy)return;
+ e.preventDefault();finishEditing();
+ const unit=movableUnit(items[selected]);
+ if(unit)beginDrag({unit},e.clientX,e.clientY);
+});
+window.addEventListener("pointermove",e=>{if(drag&&!drag.fromPage)dragMove(e.clientX,e.clientY,e.buttons)});
+window.addEventListener("pointerup",()=>{if(drag)endDrag(!drag.fromPage)});
+window.addEventListener("pointercancel",()=>endDrag(false));
+document.addEventListener("keydown",e=>{if(drag?.active&&e.key==="Escape"){e.preventDefault();endDrag(false)}});
+$("libraryButton").onclick=()=>{finishEditing();openLibrary()};
+$("libraryUpload").onclick=()=>$("libraryFiles").click();
+$("libraryFiles").onchange=async e=>{const files=[...e.target.files];e.target.value="";await uploadToLibrary(files)};
 $("libraryClose").onclick=()=>$("library").close();
 $("librarySearch").oninput=filterLibrary;
 $("libraryGrid").onclick=e=>{const b=e.target.closest("button[data-path]");if(b)usePicture(b)};
@@ -1221,6 +1481,7 @@ $("floatingTools").addEventListener("click",event=>{
  const button=event.target.closest("button[data-float]");
  if(!button||selected<0||busy)return;
  const action=button.dataset.float;
+ if(action==="move")return;   // handled by dragging
  if(action==="upload")return $("imageFile").click();
  if(action==="library")return openLibrary();
  if(action==="edit")return startEditing(selected);

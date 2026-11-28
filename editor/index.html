@@ -57,7 +57,7 @@ main{position:relative;flex:1;min-height:0;overflow:hidden;display:flex}
 #sectionList .row button.danger{color:#a12b20}
 #sectionList .row button.toggle{background:#231a15;color:#fff5e6}
 .modules{margin-top:9px;border-top:1px solid #e6dac6;padding-top:9px;display:flex;flex-direction:column;gap:7px}
-#moduleFields{display:flex;flex-direction:column;gap:7px;position:sticky;top:-14px;z-index:2;background:#fff;padding:6px 0;border-bottom:1px solid #e6dac6}
+#moduleFields{display:flex;flex-direction:column;gap:7px;position:sticky;top:60px;z-index:2;background:#fff;padding:6px 0;border-bottom:1px solid #e6dac6}
 .column-head{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#8a6a43;margin-top:3px}
 .module{border:1px solid #e3d6bf;border-radius:8px;padding:6px;background:#fffaf1}
 .module.item{margin-left:14px;background:#fff}
@@ -88,7 +88,7 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
 #imageAlt{width:min(300px,60vw)}
 
 /* Drag and snap */
-#palette{display:flex;flex-direction:column;gap:6px;border:1px dashed #b99c74;border-radius:10px;padding:9px;background:#fff}
+#palette{display:flex;flex-direction:column;flex:none;gap:6px;border:1px dashed #b99c74;border-radius:10px;padding:8px;background:#fff;position:sticky;top:-14px;z-index:3;box-shadow:0 8px 12px -8px #0003}
 #palette strong{font-size:.78rem}
 #palette div{display:flex;gap:6px}
 #palette button{flex:1;padding:9px 4px;background:#eee5d5;color:#2c2317;cursor:grab;touch-action:none;user-select:none}
@@ -97,6 +97,10 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 body.dragging iframe{pointer-events:none}
 body.dragging.from-page iframe{pointer-events:auto}
 #dragGhost{position:fixed;z-index:200;pointer-events:none;background:#0a6fd6;color:#fff;font-size:.8rem;font-weight:800;padding:7px 11px;border-radius:8px;box-shadow:0 6px 20px #0006;white-space:nowrap}
+
+#floatingTools #toolGrip{cursor:move;touch-action:none;user-select:none;font-size:17px;padding-inline:8px;background:#6b5744}
+body.moving-tools,body.moving-tools *{cursor:move!important;user-select:none}
+body.moving-tools iframe{pointer-events:none}
 
 /* Picture library */
 #library{width:min(980px,calc(100% - 20px));height:min(760px,calc(100% - 40px));max-width:none;max-height:none;padding:0;border:1px solid #6b5744;border-radius:14px;background:#fffaf1;color:#241e17;box-shadow:0 24px 70px #0007}
@@ -182,6 +186,7 @@ body.dragging.from-page iframe{pointer-events:auto}
 <main>
  <div class="preview" id="previewShell"><iframe id="preview" title="Website page preview" sandbox="allow-same-origin"></iframe></div>
  <div id="floatingTools" role="toolbar" aria-label="Edit selected page element">
+  <button type="button" id="toolGrip" title="Drag to move this toolbar out of the way. Double-click to put it back." aria-label="Move this toolbar">⠿</button>
   <div class="tool-text">
    <select id="floatHeading" aria-label="Text style" title="Text style"><option value="P">Paragraph</option><option value="H1">H1</option><option value="H2">H2</option><option value="H3">H3</option><option value="H4">H4</option></select>
    <button data-float="edit" title="Edit the words (or double-click the text)">✎ Edit text</button>
@@ -208,6 +213,7 @@ body.dragging.from-page iframe{pointer-events:auto}
   <button data-float="up" title="Move block up" aria-label="Move block up">↑</button><button data-float="down" title="Move block down" aria-label="Move block down">↓</button>
   <button data-float="spaceLess" title="Less space below">Space −</button><button data-float="spaceMore" title="More space below">Space +</button>
   <button data-float="reset" title="Clear custom formatting" aria-label="Clear custom formatting">↺</button>
+  <button data-float="delete" title="Delete this (or press the Delete key)">🗑 Delete</button>
   <button data-float="section" title="Show this section and its modules">▤ Section</button>
   <button id="floatDone" class="strong" title="Finish editing">✓ Done</button>
  </div>
@@ -217,8 +223,8 @@ body.dragging.from-page iframe{pointer-events:auto}
   <div id="palette">
    <strong>Drag onto the page</strong>
    <div><button type="button" data-new="text">✥ Text</button><button type="button" data-new="heading">✥ Heading</button><button type="button" data-new="picture">✥ Picture</button></div>
-   <p>A blue line shows where it will land: inside a section, or between two for a new section. You can drag text and pictures already on the page too.</p>
   </div>
+  <p>Drag these onto the page. A blue line shows where each will land: inside a section, or between two for a new section. You can drag text and pictures already on the page too.</p>
   <label>New section style
    <select id="newSection">
     <option value="text">Heading and text</option>
@@ -460,8 +466,8 @@ function bindPreview(d){
   const link=e.target.closest("a[href]");
   if(link)e.preventDefault();  // links must never navigate away from the page being edited
   const el=e.target.closest("[data-editor-id]");
-  if(el){if(!el.isContentEditable){finishEditing();select(Number(el.dataset.editorId))}return}
-  finishEditing();clearSelection();
+  if(el){if(!el.isContentEditable){finishEditing();select(Number(el.dataset.editorId));followClick(e.target)}return}
+  finishEditing();clearSelection();followClick(e.target);
   if(!link)return;
   const href=link.getAttribute("href");
   if(href.startsWith("#"))d.getElementById(href.slice(1))?.scrollIntoView();
@@ -484,7 +490,7 @@ function bindPreview(d){
    if(e.key==="Escape"||(e.key==="Enter"&&(e.ctrlKey||e.metaKey))){e.preventDefault();finishEditing();return}
    if(e.key==="Enter"){e.preventDefault();insertBreak(d);return}
   }
-  shortcuts(e);
+  deleteKey(e);shortcuts(e);
  },true);
  d.addEventListener("paste",e=>{
   if(!editing)return;
@@ -565,6 +571,7 @@ function select(id){
 function positionToolbar(){
  const bar=$("floatingTools"),view=views[selected];
  if(!view||!bar.classList.contains("visible"))return;
+ if(barSpot)return placeBar(barSpot.x,barSpot.y);     // you moved it, so it stays where you put it
  const main=frame.closest("main"),er=view.getBoundingClientRect(),fr=frame.getBoundingClientRect(),mr=main.getBoundingClientRect();
  const top=fr.top-mr.top+er.top,bottom=fr.top-mr.top+er.bottom;
  let y=top-bar.offsetHeight-9;                          // above the selection
@@ -575,6 +582,12 @@ function positionToolbar(){
 }
 
 /* ---------- Layout changes ---------- */
+let barSpot=null,barGrab=null;
+function placeBar(x,y){
+ const bar=$("floatingTools"),main=frame.closest("main");
+ bar.style.left=Math.max(4,Math.min(x,main.clientWidth-bar.offsetWidth-4))+"px";
+ bar.style.top=Math.max(4,Math.min(y,main.clientHeight-bar.offsetHeight-4))+"px";
+}
 function setStyles(styles,key=""){
  if(selected<0)return;
  checkpoint(key);
@@ -679,6 +692,34 @@ function openSections(open){
  $("sectionsButton").setAttribute("aria-pressed",String(open));
  if(!open){currentSection=-1;frame.contentDocument?.querySelectorAll(".editor-section").forEach(el=>el.classList.remove("editor-section"))}
  listSections();requestAnimationFrame(positionToolbar);
+ if(open&&selected>=0)followClick(views[selected]);
+}
+// Highlights, in the list, whatever was clicked on the page. The page itself does not move.
+function followClick(view){
+ if(!view||!pageDoc||busy||!$("sectionsPanel").classList.contains("open"))return;
+ const steps=[];let n=view;
+ for(;n&&n.tagName!=="MAIN";n=n.parentElement)steps.unshift(n.parentElement?[...n.parentElement.children].indexOf(n):0);
+ if(!n||!steps.length)return;                       // the header and footer are not sections
+ let el=pageDoc.querySelector("main");
+ for(const i of steps){if(!el.children[i])break;el=el.children[i]}
+ const index=sectionsOf(pageDoc).findIndex(section=>section.contains(el)),section=sectionsOf(pageDoc)[index];
+ if(!section)return;
+ const module=moduleContaining(section,el);
+ currentSection=index;pickedModule=module;
+ if(module)openSection=section;else if(openSection!==section)openSection=null;
+ listSections();
+ const d=frame.contentDocument;
+ d.querySelectorAll(".editor-module,.editor-section").forEach(x=>x.classList.remove("editor-module","editor-section"));
+ inPreview(module||section)?.classList.add(module?"editor-module":"editor-section");
+ revealInList();
+}
+// Scrolls the list so the highlighted entry is in view, clear of the "Module to add" box that stays at the top.
+function revealInList(){
+ const panel=$("sectionsPanel"),entry=panel.querySelector(".module.current")||$("sectionList").children[currentSection];
+ if(!entry)return;
+ const p=panel.getBoundingClientRect(),e=entry.getBoundingClientRect();
+ const covered=$("palette").offsetHeight+8+(entry.classList.contains("module")?$("moduleFields").offsetHeight:0);
+ if(e.top<p.top+covered||e.bottom>p.bottom-8)panel.scrollTop+=e.top-p.top-covered-40;
 }
 function newSection(kind){
  const up="../".repeat(loaded.path.split("/").length-1);
@@ -907,7 +948,9 @@ function changeModule(action,ref){
   if(!confirm("Delete "+moduleName(el)+"?"+(linked?"\n\nA button on this page jumps here and will stop working.":"")+"\n\nYou can bring it back with Undo."))return;
   checkpoint();
   if(!target.isItem)ready(target.column);
+  const section=openSection,box=columnHolding(section,el);
   el.remove();el=null;done="Deleted. Press Undo to bring it back.";
+  if(tidyAfterDelete(section,box)){openSection=null;currentSection=-1;done="Deleted, along with its empty section. Press Undo to bring it back."}
  }
  pickedModule=el;
  selected=el?editableList(pageDoc).indexOf(el):-1;
@@ -1184,6 +1227,60 @@ async function usePicture(button){
  message("Picture changed to "+path.split("/").pop()+". Check the description still matches, then save.","ok");
 }
 
+/* ---------- Delete ---------- */
+const holdsSomething=el=>!!(el.querySelector("img,video,iframe,a,button,input,svg,.gs-video")||el.textContent.trim());
+// After something is removed: an emptied column closes up so the other one fills the width,
+// and a section with nothing left in it goes too.
+function tidyAfterDelete(section,box){
+ if(!holdsSomething(section)&&sectionsOf(pageDoc).length>1){section.remove();return true}
+ if(!box)return false;
+ const grid=box.isConnected?box.parentElement:null;
+ if(box.isConnected&&box!==section&&!holdsSomething(box))box.replaceChildren();
+ const columns=grid||box.gsParent;
+ if(columns&&columns.matches(LAYOUTS)&&!columns.matches(".gs-gallery")&&columns.children.length<=2){
+  ensureStyles("gs-collapse-styles","main .gs-collapse>div:empty{display:none!important}main .gs-collapse:has(>div:empty),main .gs-collapse:has(>:only-child){grid-template-columns:minmax(0,1fr)!important}main .gs-collapse>:only-child{grid-column:1/-1!important}main .gs-collapse:has(>div:empty)>:not(:empty),main .gs-collapse>:only-child{min-height:0}main .gs-collapse:has(>div:empty)>:not(:empty) img,main .gs-collapse>:only-child img{position:static;height:auto;max-height:85vh;object-fit:contain}");
+  columns.classList.add("gs-collapse");
+ }
+ return false;
+}
+// The column of a section that holds an element, remembering its parent in case the column itself is removed.
+function columnHolding(section,el){
+ const columns=modulesOf(section),box=columns&&columns.length>1?columns.find(c=>c.box.contains(el))?.box:null;
+ if(box)box.gsParent=box.parentElement;
+ return box;
+}
+function deleteSelected(){
+ if(busy||!pageDoc||!token||selected<0)return;
+ finishEditing();
+ let el=items[selected];
+ const section=sectionsOf(pageDoc).find(s=>s.contains(el));
+ if(!section)return;
+ if(!modulesOf(section))return message("The slideshow pictures cannot be deleted one at a time. You can replace them, or hide the whole section.","error");
+ if(!isText(el))for(let up=el.parentElement;up!==section&&(up.matches(FRAMES)||/^(A|PICTURE|FIGURE)$/.test(up.tagName))&&blocks(up).length===1&&!plainText(up).trim();up=up.parentElement)el=up;
+ const mainHeading=el.tagName==="H1";
+ clearSelection();checkpoint();lastCheckpoint="";
+ const box=columnHolding(section,el);
+ el.remove();
+ const gone=tidyAfterDelete(section,box);
+ if(protectedParts(pageDoc)!==loaded.guard){
+  pageDoc=parse("<!doctype html>"+undoStack.pop());openSection=null;pickedModule=null;render(true);refresh();
+  return message("That holds an Amazon or Etsy button that appears nowhere else on the page, so it cannot be deleted.","error");
+ }
+ pickedModule=null;
+ if(gone){currentSection=-1;openSection=null}
+ render(true);fillSeo();refresh();
+ message((gone?"Deleted, along with its empty section.":"Deleted.")+(mainHeading?" That was the main H1 heading, which search engines look for.":"")+" Press Undo to bring it back.","ok");
+}
+// The Delete (or Backspace) key removes whatever is selected, unless you are typing.
+function deleteKey(e){
+ if((e.key!=="Delete"&&e.key!=="Backspace")||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+ if(editing||drag||busy||$("library").open||e.target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
+ if(selected>=0){e.preventDefault();return deleteSelected()}
+ // A group or button picked in the list has no toolbar, so use the list's own Delete (which asks first).
+ const ref=pickedModule&&openSection&&$("sectionsPanel").classList.contains("open")?moduleRefs.findIndex(r=>r.el===pickedModule):-1;
+ if(ref>=0){e.preventDefault();changeModule("delete",ref)}
+}
+
 /* ---------- Drag and snap ---------- */
 // Things are always dropped into the page's own layout, never at a free position, so phones keep working.
 let drag=null;             // {kind} for a new box, or {unit} / {id} for one already on the page
@@ -1439,10 +1536,12 @@ function savedToken(){try{return localStorage.getItem(TOKEN_KEY)||""}catch{retur
 async function connect(supplied){
  if(!supplied){$("loginPanel").classList.add("open");return message("Enter a GitHub access token.","error")}
  const previous=token;token=supplied;
+ busy=true;refresh();message("Connecting…");
  try{
   await github($("headerPage").value);
+  busy=false;
  }catch(error){
-  token=previous;$("loginPanel").classList.add("open");refresh();
+  busy=false;token=previous;$("loginPanel").classList.add("open");refresh();
   return message("Could not connect. "+explain(error),"error");
  }
  try{
@@ -1536,6 +1635,21 @@ window.addEventListener("pointermove",e=>{if(drag&&!drag.fromPage)dragMove(e.cli
 window.addEventListener("pointerup",()=>{if(drag)endDrag(!drag.fromPage)});
 window.addEventListener("pointercancel",()=>endDrag(false));
 document.addEventListener("keydown",e=>{if(drag?.active&&e.key==="Escape"){e.preventDefault();endDrag(false)}});
+$("toolGrip").onpointerdown=e=>{
+ if(e.button!==0)return;
+ e.preventDefault();
+ const bar=$("floatingTools");
+ barGrab={x:e.clientX-bar.offsetLeft,y:e.clientY-bar.offsetTop};
+ $("toolGrip").setPointerCapture(e.pointerId);document.body.classList.add("moving-tools");
+};
+$("toolGrip").onpointermove=e=>{
+ if(!barGrab)return;
+ placeBar(e.clientX-barGrab.x,e.clientY-barGrab.y);
+ barSpot={x:$("floatingTools").offsetLeft,y:$("floatingTools").offsetTop};
+};
+$("toolGrip").onpointerup=$("toolGrip").onlostpointercapture=()=>{barGrab=null;document.body.classList.remove("moving-tools")};
+$("toolGrip").ondblclick=()=>{barSpot=null;positionToolbar()};
+document.addEventListener("keydown",deleteKey);
 $("libraryButton").onclick=()=>{finishEditing();openLibrary()};
 $("libraryUpload").onclick=()=>$("libraryFiles").click();
 $("libraryFiles").onchange=async e=>{const files=[...e.target.files];e.target.value="";await uploadToLibrary(files)};
@@ -1552,6 +1666,7 @@ $("floatingTools").addEventListener("click",event=>{
  if(!button||selected<0||busy)return;
  const action=button.dataset.float;
  if(action==="move")return;   // handled by dragging
+ if(action==="delete")return deleteSelected();
  if(action==="upload")return $("imageFile").click();
  if(action==="library")return openLibrary();
  if(action==="edit")return startEditing(selected);
@@ -1587,7 +1702,8 @@ $("headerRemember").checked=!!savedToken();
 const asked=new URLSearchParams(location.search).get("page");
 if([...$("headerPage").options].some(o=>o.value===asked))$("headerPage").value=asked;
 refresh();showPublicPreview();
-message(savedToken()?"Saved token found. Click Connect saved token to start editing.":"Showing the page preview. Choose another page, or connect GitHub to edit.");
+if(savedToken())connect(savedToken());
+else message("Showing the page preview. Choose another page, or connect GitHub to edit.");
 </script>
 </body>
 </html>

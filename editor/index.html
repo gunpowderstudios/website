@@ -231,7 +231,9 @@ body.moving-tools iframe{pointer-events:none}
     <option value="picture-left">Picture left, text right</option>
     <option value="picture-right">Text left, picture right</option>
     <option value="picture">Full-width picture</option>
-    <option value="gallery">Three pictures</option>
+    <option value="gallery-2">Gallery: 2 pictures</option>
+    <option value="gallery-3">Gallery: 3 pictures</option>
+    <option value="gallery-4">Gallery: 4 pictures</option>
     <option value="video">YouTube video</option>
    </select>
   </label>
@@ -288,7 +290,7 @@ const $_={fields:$("moduleFields"),kind:$("newModule"),link:$("moduleLink"),link
 
 let token="";
 let pageDoc=null;          // the page being edited (this is what gets saved)
-let loaded=null;           // {path, sha, savedHTML, guard}
+let loaded=null;           // {path, sha, savedHTML, raw, guard}
 let items=[],views=[];     // matching editable elements in pageDoc and in the preview
 let selected=-1;
 let editing=null;          // {id, last} while text is being typed
@@ -413,11 +415,18 @@ function render(keepScroll=false){
  views=[];
  frame.srcdoc=serialize(copy);
 }
+// A newly saved picture may not be published yet, but GitHub already has it.
+function fromRepository(img){
+ let url;try{url=new URL(img.src)}catch{return ""}
+ const root=siteRoot();
+ if(url.origin!==root.origin||!url.pathname.startsWith(root.pathname+"images/uploads/"))return "";
+ return "https://raw.githubusercontent.com/"+OWNER+"/"+REPO+"/"+BRANCH+"/"+url.pathname.slice(root.pathname.length);
+}
 // Page scripts are switched off in the preview, so picture fallbacks and slides are handled here.
 function repairImage(img){
  const tried=(img.dataset.editorTried||"").split("|");
  const inline=/this\.src='([^']+)'/.exec(img.getAttribute("onerror")||"");
- const next=[img.dataset.fallback,img.dataset.png,inline&&inline[1]].find(s=>s&&!tried.includes(s));
+ const next=[fromRepository(img),img.dataset.fallback,img.dataset.png,inline&&inline[1]].find(s=>s&&!tried.includes(s));
  if(next){img.dataset.editorTried=tried.concat(next).join("|");img.src=next;return}
  if(img.src.startsWith("data:"))return;
  if(img.dataset.video){img.style.visibility="hidden";return}  // no thumbnail: the black box and label remain
@@ -647,7 +656,8 @@ function syncHiddenStyles(){
 }
 let currentSection=-1;
 function sectionName(section,i){
- const heading=section.querySelector("h1,h2,h3");
+ const heading=section.querySelector("h1,h2,h3"),photos=section.querySelectorAll(".gs-photos img").length;
+ if(!heading&&photos)return (i+1)+". Gallery: "+photos+(photos===1?" picture":" pictures");
  const text=(heading&&[...heading.childNodes].map(n=>n.nodeName==="BR"?" ":n.textContent+(n.nodeType===1&&n.classList.contains("eyebrow")?": ":"")).join(""))||section.getAttribute("aria-label")||section.querySelector("img[alt]:not([alt=''])")?.alt||section.querySelector("iframe[title]")?.title||section.textContent.trim()||"Picture";
  const name=text.replace(/\s+/g," ").trim();
  return (i+1)+". "+(name.length>44?name.slice(0,43)+"…":name);
@@ -721,16 +731,21 @@ function revealInList(){
  const covered=$("palette").offsetHeight+8+(entry.classList.contains("module")?$("moduleFields").offsetHeight:0);
  if(e.top<p.top+covered||e.bottom>p.bottom-8)panel.scrollTop+=e.top-p.top-covered-40;
 }
+// Galleries keep every picture the same shape, and re-fit when one is added or removed.
+const GALLERY_STYLES="main .gs-photos{display:grid;gap:1rem;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:start}main .gs-photos>div{min-width:0;margin:0}main .gs-photos>div:empty{display:none}main .gs-photos>div>img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}main .gs-photos>div:only-child>img{aspect-ratio:auto;max-height:80vh;object-fit:contain}@media(max-width:720px){main .gs-photos{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}main .gs-photos>div:only-child,main .gs-photos>div:first-child:nth-last-child(2),main .gs-photos>div:first-child:nth-last-child(2)~div,main .gs-photos>div:first-child:nth-last-child(odd){grid-column:1/-1}}";
+const GALLERY_MOST=4;
+function tidyGalleries(){pageDoc.querySelectorAll("main .gs-photos>div").forEach(box=>{if(!holdsSomething(box))box.remove()})}
 function newSection(kind){
  const up="../".repeat(loaded.path.split("/").length-1);
  const picture='<img src="'+up+'images/section-placeholder.svg" alt="" width="1200" height="800" loading="lazy">';
  const words='<div><h2>New heading</h2><p>Double-click to write your text.</p></div>';
- const inner={text:words,"picture-left":'<div class="gs-split"><div>'+picture+'</div>'+words+'</div>',"picture-right":'<div class="gs-split">'+words+'<div>'+picture+'</div></div>',picture:'<div>'+picture+'</div>',gallery:'<div class="gs-gallery">'+('<div>'+picture+'</div>').repeat(3)+'</div>'}[kind];
+ const inner={text:words,"picture-left":'<div class="gs-split"><div>'+picture+'</div>'+words+'</div>',"picture-right":'<div class="gs-split">'+words+'<div>'+picture+'</div></div>',picture:'<div>'+picture+'</div>'}[kind]??'<div class="gs-gallery gs-photos">'+('<div>'+picture+'</div>').repeat(Number(kind.split("-")[1])||3)+'</div>';
  if(!pageDoc.getElementById("gs-section-styles")){
   const style=pageDoc.createElement("style");style.id="gs-section-styles";
   style.textContent=".gs-section{padding:4rem 0}.gs-wrap{width:min(1180px,calc(100% - 36px));margin-inline:auto}.gs-section h2{font-size:clamp(2.2rem,4.5vw,4rem);line-height:1.05;margin:0 0 1rem}.gs-section p{font-size:1.08rem;max-width:720px}.gs-section img{display:block;width:100%;height:auto;border-radius:20px}.gs-split{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center}.gs-gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}.gs-gallery img{aspect-ratio:4/3;object-fit:cover}@media(max-width:720px){.gs-split,.gs-gallery{grid-template-columns:1fr;gap:1.5rem}}\n";
   pageDoc.head.append(style);
  }
+ if(kind.startsWith("gallery"))ensureStyles("gs-gallery-styles",GALLERY_STYLES);
  const section=pageDoc.createElement("section");section.className="gs-section";
  section.innerHTML='<div class="gs-wrap">'+inner+'</div>';
  return section;
@@ -826,14 +841,16 @@ function moduleName(el){
 function moduleList(columns){
  const holder=document.createElement("div");holder.className="modules";
  if(!columns){const note=document.createElement("p");note.textContent="The slideshow has no separate modules. Click a picture on the page to replace it.";holder.append(note);return holder}
- const fields=$_.fields;fields.hidden=false;holder.append(fields);
+ const gallery=openSection?.querySelector(".gs-photos");
+ const fields=$_.fields;fields.hidden=!!gallery;holder.append(fields);
  const button=(text,action,title,ref,off)=>{const b=document.createElement("button");b.type="button";b.textContent=text;b.title=title;b.disabled=busy||off;b.dataset.module=action;b.dataset.ref=ref;return b};
  columns.forEach((column,c)=>{
   const head=document.createElement("div");head.className="column-head";
   const title=document.createElement("span");
-  title.textContent=columns.length===1?"Modules":columns.length===2?["Left column","Right column"][c]:"Column "+(c+1);
+  title.textContent=gallery?"Picture "+(c+1):columns.length===1?"Modules":columns.length===2?["Left column","Right column"][c]:"Column "+(c+1);
   const end=moduleRefs.push({column:c})-1;
-  head.append(title,button("+ Add here","append","Add a module at the bottom of this column",end));
+  head.append(title);
+  if(!gallery)head.append(button("+ Add here","append","Add a module at the bottom of this column",end));
   holder.append(head);
   const add=(el,isItem)=>{
    const ref=moduleRefs.push({el,column:c,isItem})-1,siblings=isItem||isStack(column.box)?blocks(el.parentElement):[el],at=siblings.indexOf(el);
@@ -841,8 +858,10 @@ function moduleList(columns){
    const name=button(moduleName(el),"show","Show on the page",ref);name.className="name";
    const row=document.createElement("div");row.className="row";
    const remove=button("Delete","delete","Delete",ref);remove.className="danger";
-   row.append(button("↑","up","Move up",ref,at<=0),button("↓","down","Move down",ref,at===siblings.length-1),button("Duplicate","duplicate","Make a copy below",ref));
-   if(!isItem){
+   if(!gallery)row.append(button("↑","up","Move up",ref,at<=0),button("↓","down","Move down",ref,at===siblings.length-1),button("Duplicate","duplicate","Make a copy below",ref));
+   if(!isItem&&gallery){
+    row.append(button("← Earlier","earlier","Move this picture earlier in the gallery",ref,c===0),button("Later →","later","Move this picture later in the gallery",ref,c===columns.length-1));
+   }else if(!isItem){
     row.append(button("+ Add","add","Add a module below this one",ref));
     if(columns.length>1)row.append(button(columns.length===2?(c?"← Left":"Right →"):"Next column","across","Move to another column",ref));
    }
@@ -851,6 +870,10 @@ function moduleList(columns){
   for(const el of column.modules){add(el,false);for(const part of itemsOf(el))add(part,true)}
   if(!column.modules.length){const empty=document.createElement("p");empty.textContent="Empty. Press + Add here.";holder.append(empty)}
  });
+ if(gallery){
+  const ref=moduleRefs.push({})-1,more=button("+ Add a picture to this gallery","photo","A gallery holds up to "+GALLERY_MOST+" pictures",ref,columns.length>=GALLERY_MOST);
+  more.className="toggle";holder.append(more);
+ }
  return holder;
 }
 // The same element in the preview, found by its position in the page.
@@ -915,7 +938,15 @@ function changeModule(action,ref){
  let done="";
  // Make sure the column can hold several modules before changing it.
  const ready=index=>stackFor(modulesOf(openSection)[index].box);
- if(action==="add"||action==="append"){
+ if(action==="photo"){
+  const gallery=openSection.querySelector(".gs-photos");if(!gallery||columns.length>=GALLERY_MOST)return;
+  checkpoint();ensureStyles("gs-gallery-styles",GALLERY_STYLES);
+  const box=pageDoc.createElement("div");el=newModule("picture");el.classList.remove("gs-module");el.removeAttribute("class");box.append(el);gallery.append(box);
+  done="Picture space added. Press Replace or Library to choose a picture.";
+ }else if(action==="earlier"||action==="later"){
+  const box=columns[target.column].box,other=columns[target.column+(action==="earlier"?-1:1)]?.box;if(!other)return;
+  checkpoint();if(action==="earlier")other.before(box);else other.after(box);done="Moved.";
+ }else if(action==="add"||action==="append"){
   const kind=$_.kind.value,video=kind==="video"?youtube($_.link.value):null;
   if(kind==="video"&&!video){$_.link.focus();return message("Paste a YouTube video link in the box first.","error")}
   const dark=darkOnDark(openSection);
@@ -1237,6 +1268,7 @@ function tidyAfterDelete(section,box){
  const grid=box.isConnected?box.parentElement:null;
  if(box.isConnected&&box!==section&&!holdsSomething(box))box.replaceChildren();
  const columns=grid||box.gsParent;
+ if(columns&&columns.matches(".gs-photos"))tidyGalleries();
  if(columns&&columns.matches(LAYOUTS)&&!columns.matches(".gs-gallery")&&columns.children.length<=2){
   ensureStyles("gs-collapse-styles","main .gs-collapse>div:empty{display:none!important}main .gs-collapse:has(>div:empty),main .gs-collapse:has(>:only-child){grid-template-columns:minmax(0,1fr)!important}main .gs-collapse>:only-child{grid-column:1/-1!important}main .gs-collapse:has(>div:empty)>:not(:empty),main .gs-collapse>:only-child{min-height:0}main .gs-collapse:has(>div:empty)>:not(:empty) img,main .gs-collapse>:only-child img{position:static;height:auto;max-height:85vh;object-fit:contain}");
   columns.classList.add("gs-collapse");
@@ -1422,6 +1454,7 @@ function placeBox(target,kind,unit){
  // Whatever has been moved must shrink to fit its new home, especially on phones.
  ensureStyles("gs-move-styles","main .gs-moved{min-width:0;max-width:100%}main .gs-moved img,main img.gs-moved{display:block;max-width:100%;height:auto}main :has(>.gs-moved)>*{min-width:0}");
  el.classList.add("gs-moved");
+ tidyGalleries();
  // Words stay readable when they move between light and dark backgrounds.
  if(el.matches(WORDS)){
   const light="rgb(246, 234, 214)";
@@ -1481,9 +1514,9 @@ async function load(path){
  try{
   message("Loading page from GitHub…");
   const result=await github(path);
-  const doc=parse(fromBase64(result.content));
+  const raw=fromBase64(result.content),doc=parse(raw);
   if(!doc.querySelector("main"))throw Error("This page has no editable content area.");
-  pageDoc=doc;loaded={path,sha:result.sha,savedHTML:serialize(doc),guard:protectedParts(doc)};
+  pageDoc=doc;loaded={path,sha:result.sha,raw,savedHTML:serialize(doc),guard:protectedParts(doc)};
   undoStack=[];redoStack=[];editing=null;slide=0;currentSection=-1;openSection=null;pickedModule=null;
   $("headerPage").value=path;
   render();fillSeo();
@@ -1502,6 +1535,17 @@ async function discard(){
  finishEditing();
  if(!loaded||!confirm("Discard unsaved changes and reload this page from GitHub?"))return;
  try{await load(loaded.path)}catch(error){message("Could not reload: "+explain(error),"error")}
+}
+// GitHub takes a few minutes to publish. Until then this browser shows the saved version (see dev-tools.js).
+function textHash(text){let h=5381;for(let i=0;i<text.length;i++)h=(h*33^text.charCodeAt(i))>>>0;return text.length+":"+h}
+function rememberSave(page,html){
+ try{
+  const key="gs-saved:"+page.path,old=JSON.parse(localStorage.getItem(key)||"null");
+  // "older" lists the versions GitHub might still be showing while it catches up.
+  const older=[...new Set([...(old?.older||[]),textHash(page.raw)])].slice(-20);
+  localStorage.setItem(key,JSON.stringify({html,time:Date.now(),older}));
+ }catch{}
+ page.raw=html;
 }
 async function save(){
  finishEditing();
@@ -1527,8 +1571,9 @@ async function save(){
   }
   message("Saving page to GitHub…");
   const result=await github(page.path,"PUT",{message:"Update "+page.path+" using website visual editor",content:toBase64(new TextEncoder().encode(html)),sha:page.sha,branch:BRANCH});
+  rememberSave(page,html);
   page.sha=result.content.sha;page.savedHTML=html;lastCheckpoint="";
-  message("Saved to GitHub. The preview website usually updates within a few minutes.","ok");
+  message("Saved to GitHub. Press Back to page to see it straight away. Other visitors see it in a few minutes.","ok");
  }catch(error){message("Could not save. "+explain(error),"error")}
  finally{busy=false;refresh()}
 }

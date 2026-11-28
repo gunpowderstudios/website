@@ -18,3 +18,20 @@
  header .wrap.nav>nav{grid-column:1/-1;grid-row:2;max-width:none;padding-top:6px}
  header .wrap.nav>nav.open{max-width:none;max-height:calc(100vh - 80px)}
 }
+
+/* The same cream band as the home page, on every page. */
+html body>header{--ink:#171511;--muted:#756b5b;--line:rgba(23,21,17,.16);background:rgba(248,241,228,.95);color:#171511;border-bottom:1px solid rgba(23,21,17,.11)}
+html body>header .brand,html body>header .nav button,html body>header nav>a:not(.nav-cta,.pill,.shop){color:#171511}
+html body>header nav>a:not(.nav-cta,.pill,.shop):hover{color:#a62820}
+@media (min-width:1101px){html body>header nav{background:transparent}}
+
+/* Breadcrumbs: the way back from a sub-page to its game. */
+.crumbs{background:#efe4cd;color:#171511;border-bottom:1px solid rgba(23,21,17,.11);font:600 .95rem/1.4 "Figtree",system-ui,sans-serif}
+.crumbs ol{width:min(1180px,calc(100% - 36px));margin:0 auto;padding:0;list-style:none;display:flex;flex-wrap:wrap;align-items:center;column-gap:.55rem}
+.crumbs li{display:flex;align-items:center;gap:.55rem;margin:0}
+.crumbs li+li::before{content:"\203A";color:#756b5b;font-size:1.15em}
+.crumbs a,.crumbs [aria-current]{display:inline-flex;align-items:center;min-height:44px}
+.crumbs a{color:#8c1f19;text-decoration:underline;text-underline-offset:3px}
+.crumbs a:hover{color:#171511}
+@media print{.crumbs{display:none!important}}
+@media (max-width:480px){.crumbs{font-size:.84rem}.crumbs ol{column-gap:.35rem}.crumbs li{gap:.35rem}.crumbs a,.crumbs [aria-current]{min-height:40px}}

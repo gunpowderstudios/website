@@ -17,6 +17,8 @@ h1,h2,h3,h4,.mission,.quote,.play-card strong,.site-footer :is(h2,h3,#_){font-fa
    ":is(...,#_)" lets these rules win over the older styles inside each page,
    while sizes you set by hand in the editor still win over these. */
 main :is(h1,h2,h3,.slide-title,#_){font-weight:700;line-height:1.1;letter-spacing:-.015em;text-wrap:balance}
+/* Sections added in the editor: same heading font as everywhere else */
+main .gs-section :is(h2,#_){font-family:"Fraunces",Georgia,serif}
 /* Page title: 42px on phones, 80px on desktop */
 main :is(h1,.slide-title,#_){font-size:clamp(2.625rem,1.54rem + 4.27vw,5rem);margin:0;max-width:900px}
 /* Longer page titles: add class="long-title" so they sit on fewer lines */

@@ -114,6 +114,9 @@ body.dragging.from-page iframe{pointer-events:auto}
 #libraryGrid img{width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:6px;background:#e9e1d2}
 #libraryGrid span{overflow-wrap:anywhere;line-height:1.35}
 #libraryGrid em{font-style:normal;font-weight:800;color:#9a4b0a}
+#libraryGrid li{position:relative}
+#libraryGrid button.remove{position:absolute;top:10px;right:10px;width:auto;padding:5px 9px;font-weight:800;color:#a12b20;background:#fffdf8;box-shadow:0 2px 8px #0004}
+#libraryGrid button.remove:hover{background:#a62b22;color:#fff;border-color:#a62b22;box-shadow:none}
 @media(max-width:850px){.top-controls{width:100%}#floatingTools{gap:3px;padding:5px}#floatingTools button{padding:5px 7px}}
 </style>
 </head>
@@ -1012,7 +1015,7 @@ async function replaceImage(file){
   const path=await freePath(name,image.extension);
   if(loaded!==page||items[id]!==target)return;
   const upload={path,blob:image.blob,url:URL.createObjectURL(image.blob),uploaded:false};
-  uploads.push(upload);
+  uploads.push(upload);deleted.delete(path);
   const src="../".repeat(page.path.split("/").length-1)+path;
   setPicture(id,src,upload.url,image.width,image.height);
   message("Picture ready ("+Math.round(image.blob.size/1024)+" KB) as "+path.split("/").pop()+". Check the description still matches, then save.","ok");
@@ -1022,14 +1025,19 @@ async function replaceImage(file){
 
 /* ---------- Picture library ---------- */
 let libraryTarget=null;    // the picture being changed: {id, element, page}
-// Every picture stored with the website, plus any added since it was last saved.
-async function sitePictures(){
+// Every file stored with the website.
+async function siteFiles(){
  const response=await fetch("https://api.github.com/repos/"+OWNER+"/"+REPO+"/git/trees/"+BRANCH+"?recursive=1",{cache:"no-store",
   headers:{"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}});
  let json={};try{json=await response.json()}catch{}
  if(!response.ok){const error=Error((json.message||"GitHub request failed")+" ("+response.status+")");error.status=response.status;throw error}
+ if(json.truncated)throw Error("GitHub did not send the full list of files");
+ return json.tree.filter(f=>f.type==="blob").map(f=>f.path);
+}
+// Every picture stored with the website, plus any added since it was last saved.
+async function sitePictures(){
  // Left out: social sharing copies, browser icons and the empty "Your picture here" box.
- const paths=new Set(json.tree.filter(f=>f.type==="blob").map(f=>f.path).filter(p=>p.startsWith("images/")&&IMAGE_LINK.test(p)&&!/^images\/(share\/|favicon|apple-touch-icon|section-placeholder)/.test(p)));
+ const paths=new Set((await siteFiles()).filter(p=>p.startsWith("images/")&&IMAGE_LINK.test(p)&&!/^images\/(share\/|favicon|apple-touch-icon|section-placeholder)/.test(p)));
  uploads.forEach(u=>paths.add(u.path));
  // Where a picture is stored as both PNG and WebP, show it once.
  const list=[...paths].filter(p=>!(/\.png$/i.test(p)&&paths.has(p.replace(/png$/i,"webp"))));
@@ -1074,7 +1082,13 @@ async function fillLibrary(){
    name.textContent=file;
    if(address.pathname===current){button.classList.add("in-use");name.append(" ",Object.assign(document.createElement("em"),{textContent:"· Current"}))}
    if(upload&&!upload.uploaded)name.append(" ",Object.assign(document.createElement("em"),{textContent:"· Not saved yet"}));
-   button.append(img,name);li.append(button);return li;
+   button.append(img,name);li.append(button);
+   // Only pictures added in the editor can be deleted; the original site pictures are protected.
+   if(path.startsWith("images/uploads/")){
+    const remove=document.createElement("button");remove.type="button";remove.className="remove";remove.dataset.remove=path;
+    remove.textContent="Delete";remove.setAttribute("aria-label","Delete "+file);li.append(remove);
+   }
+   return li;
   }));
   filterLibrary();
  }catch(error){libraryMessage("Could not load the pictures. "+explain(error),"error")}
@@ -1091,7 +1105,7 @@ async function uploadToLibrary(files){
    const image=await encodeImage(file);
    const path=await freePath(slugify(file.name.replace(/\.[^.]+$/,"")).slice(0,60)||"image",image.extension);
    await github(path,"PUT",{message:"Add website image "+path.split("/").pop(),content:toBase64(await image.blob.arrayBuffer()),branch:BRANCH});
-   uploads.push({path,blob:image.blob,url:URL.createObjectURL(image.blob),uploaded:true});added++;
+   uploads.push({path,blob:image.blob,url:URL.createObjectURL(image.blob),uploaded:true});deleted.delete(path);added++;
   }catch(error){
    problems.push(file.name+" ("+explain(error)+")");
    if(error.status===401||error.status===403)break;
@@ -1104,6 +1118,50 @@ async function uploadToLibrary(files){
  libraryMessage(summary,problems.length?"error":"");
  message(summary,problems.length?"error":"ok");
  $("libraryGrid").scrollTop=0;
+}
+const deleted=new Set();   // pictures removed this session
+// The names of the pages (or style files) that show a picture. Fails rather than guessing.
+async function placesUsing(path){
+ const mention=path.replace(/^images\//,""),places=[];
+ const pageName=file=>[...$("headerPage").options].find(o=>o.value===file)?.textContent||file;
+ if(serialize(pageDoc).includes(mention))places.push(pageName(loaded.path)+" (open now)");
+ const files=(await siteFiles()).filter(f=>/\.(html|css|js|json|xml)$/i.test(f)&&f!=="editor/index.html");
+ await Promise.all(files.map(async file=>{
+  const text=fromBase64((await github(file)).content);
+  if(text.includes(mention)&&!places.includes(pageName(file)+" (open now)"))places.push(pageName(file));
+ }));
+ return places.sort();
+}
+async function deletePicture(path){
+ if(busy||!token||!pageDoc||!path.startsWith("images/uploads/"))return;
+ finishEditing();
+ const file=path.split("/").pop(),upload=uploads.find(u=>u.path===path);
+ busy=true;refresh();
+ let result="",type="";
+ try{
+  libraryMessage("Checking whether "+file+" is used anywhere…");
+  const places=await placesUsing(path);
+  if(places.length){
+   result=file+" was not deleted. It is used on: "+places.join(", ")+". Choose a different picture there and save, then delete it.";type="error";
+  }else if(!confirm("Delete "+file+" from the website?\n\nNo page is using it. To get it back you would need to upload it again.")){
+   result="Nothing was deleted.";
+  }else{
+   // A picture that has not been saved yet exists only in this browser.
+   if(!upload||upload.uploaded){
+    const existing=await github(path);
+    await github(path,"DELETE",{message:"Delete website image "+file,sha:existing.sha,branch:BRANCH});
+   }
+   if(upload){URL.revokeObjectURL(upload.url);uploads.splice(uploads.indexOf(upload),1)}
+   deleted.add(path);
+   result=file+" deleted.";
+  }
+ }catch(error){result="Could not delete "+file+", so it has been left alone. "+explain(error);type="error"}
+ busy=false;refresh();
+ if($("library").open){
+  if(deleted.has(path))$("libraryGrid").querySelector('button[data-path="'+path+'"]')?.parentElement.remove();
+  libraryMessage(result,type);
+ }
+ message(result,type||"ok");
 }
 async function usePicture(button){
  const target=libraryTarget,path=button.dataset.path;
@@ -1346,6 +1404,8 @@ async function save(){
  if(busy||!token||!isDirty())return;
  if(protectedParts(pageDoc)!==loaded.guard)return message("Not saved: a shopping button, script or search-engine setting has changed. Press Undo or Discard.","error");
  const page=loaded,html=serialize(pageDoc);
+ const gone=[...deleted].find(path=>html.includes(path.replace(/^images\//,"")));
+ if(gone)return message("Not saved: this page uses "+gone.split("/").pop()+", which you deleted. Choose another picture, or press Undo.","error");
  busy=true;refresh();
  try{
   const used=new Set([...pageDoc.querySelectorAll("img[src]")].map(img=>uploadFor(img.getAttribute("src"))));
@@ -1474,7 +1534,10 @@ $("libraryUpload").onclick=()=>$("libraryFiles").click();
 $("libraryFiles").onchange=async e=>{const files=[...e.target.files];e.target.value="";await uploadToLibrary(files)};
 $("libraryClose").onclick=()=>$("library").close();
 $("librarySearch").oninput=filterLibrary;
-$("libraryGrid").onclick=e=>{const b=e.target.closest("button[data-path]");if(b)usePicture(b)};
+$("libraryGrid").onclick=e=>{
+ const remove=e.target.closest("button[data-remove]");if(remove)return deletePicture(remove.dataset.remove);
+ const b=e.target.closest("button[data-path]");if(b)usePicture(b);
+};
 $("library").onclick=e=>{if(e.target===$("library"))$("library").close()};  // click outside to close
 $("imageFile").onchange=async e=>{const file=e.target.files[0];e.target.value="";await replaceImage(file)};
 $("floatingTools").addEventListener("click",event=>{

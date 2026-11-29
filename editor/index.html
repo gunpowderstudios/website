@@ -92,6 +92,7 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
 #palette strong{font-size:.78rem}
 #palette div{display:flex;gap:6px}
 #palette button{flex:1;padding:9px 4px;background:#eee5d5;color:#2c2317;cursor:grab;touch-action:none;user-select:none}
+#floatingTools .tool-pair{display:flex;align-items:center;gap:6px;white-space:nowrap}
 #floatingTools button[data-float=move]{cursor:grab;touch-action:none;user-select:none;background:#1f5f9e;border-color:#4a8bd0}
 body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 body.dragging iframe{pointer-events:none}
@@ -194,7 +195,8 @@ body.moving-tools iframe{pointer-events:none}
    <button data-float="library" title="Use a picture that is already on the website">🖼 Library</button>
    <span class="tool-label">Width</span><input id="floatImageWidth" type="range" min="20" max="100" value="100" aria-label="Image width percentage">
    <button data-float="fit" title="Switch between showing the full picture and filling the frame">Fit / Fill</button>
-   <span class="tool-label">Description</span><input id="imageAlt" type="text" aria-label="Image description (alt text)" placeholder="Describe what the picture shows">
+   <button data-float="zoom" title="Whether visitors can click this picture to see it bigger">🔍 Enlarge: on</button>
+   <span class="tool-pair"><span class="tool-label">Description</span><input id="imageAlt" type="text" aria-label="Image description (alt text)" placeholder="Describe what the picture shows"></span>
   </div>
   <div class="tool-video">
    <span class="tool-label">YouTube link</span><input id="videoUrl" type="text" aria-label="YouTube link">
@@ -219,7 +221,7 @@ body.moving-tools iframe{pointer-events:none}
    <strong>Drag onto the page</strong>
    <div><button type="button" data-new="text">✥ Text</button><button type="button" data-new="heading">✥ Heading</button><button type="button" data-new="picture">✥ Picture</button></div>
   </div>
-  <p>Drag these onto the page. A blue line shows where each will land: inside a section, or between two for a new section. You can drag text and pictures already on the page too.</p>
+  <p>Drag these onto the page. A blue line shows where each will land: inside a section, or between two for a new section. You can drag text and pictures already on the page too. Drop a picture on the middle of another to swap them, or near its left or right edge to move it to that side.</p>
   <label>New section style
    <select id="newSection">
     <option value="text">Heading and text</option>
@@ -565,12 +567,19 @@ function select(id){
  }else if(isImage){
   $("floatImageWidth").value=Math.max(20,Math.min(100,parseFloat(el.style.width)||100));
   $("imageAlt").value=el.getAttribute("alt")||"";
+  showZoom(el);
  }else{
   $("floatHeading").hidden=!/^(H[1-4]|P)$/.test(el.tagName);
   $("floatHeading").value=el.tagName;
  }
  bar.querySelector("[data-float=move]").hidden=!movableUnit(el);
  positionToolbar();
+}
+// Pictures enlarge when clicked (see lightbox.js), except links and the slideshow.
+function showZoom(el){
+ const button=document.querySelector('[data-float="zoom"]');
+ button.hidden=!el.closest("main")||!!el.closest("a,button,.hero-slider");
+ button.textContent="🔍 Enlarge: "+(el.hasAttribute("data-no-zoom")?"off":"on");
 }
 function positionToolbar(){
  const bar=$("floatingTools"),view=views[selected];
@@ -1323,8 +1332,57 @@ function movableUnit(el){
  if(!isText(el))for(let up=unit.parentElement;up!==section&&(up.matches(FRAMES)||/^(A|PICTURE|FIGURE)$/.test(up.tagName))&&blocks(up).length===1&&!plainText(up).trim();up=up.parentElement)unit=up;
  return unit.parentElement.closest("a")?null:unit;                    // parts of a clickable card stay together
 }
+/* Left and right: swapping two pictures, putting one beside another, or changing which side a picture is on. */
+const pictureOf=el=>!el||isVideo(el)?null:el.tagName==="IMG"?el:!el.matches(WORDS)&&el.querySelectorAll("img").length===1?el.querySelector("img"):null;
+const shelfOf=unit=>unit?.parentElement?.parentElement?.matches(".gs-photos")?unit.parentElement.parentElement:null;
+function sideTarget(section,x,y,moving,kind){
+ if(!(moving?pictureOf(moving)||isVideo(moving):kind==="picture"))return null;
+ const seen=el=>inPreview(el)?.getBoundingClientRect(),inside=(r,pad=0)=>r&&x>=r.left&&x<=r.right&&y>=r.top+pad&&y<=r.bottom-pad;
+ const columns=modulesOf(section)||[];
+ // The column in which the moving picture is the only thing.
+ const alone=moving&&!shelfOf(moving)?columns.findIndex(c=>c.modules.length===1&&(c.box===moving||c.modules[0]===moving)):-1;
+ for(const img of section.querySelectorAll("img")){
+  if(moving&&moving.contains(img))continue;
+  const r=seen(img);if(!inside(r)||r.width<40||r.height<40)continue;
+  const unit=movableUnit(img);if(!unit)continue;
+  const fx=(x-r.left)/r.width,fy=(y-r.top)/r.height,shelf=shelfOf(unit);
+  const column=columns.findIndex(c=>c.box===unit||c.box.contains(unit)),loose=!shelf&&column>=0&&columns[column].box===unit.parentElement&&isStack(columns[column].box);
+  const own=pictureOf(moving),opposite=columns.length>1&&alone>=0&&column!==alone;
+  if(loose&&(fy<.2||fy>.8))return null;                       // the top and bottom edges still mean above and below
+  const room=shelf&&blocks(shelf).filter(box=>!(moving&&box===moving.parentElement&&blocks(box).length===1)).length<GALLERY_MOST;
+  if((room||loose&&!opposite)&&(fx<.28||fx>.72||!own))return{mode:"beside",section,unit,side:fx<.5?"left":"right",r};
+  return own?{mode:"swap",section,from:own,img,r}:null;
+ }
+ if(alone<0||columns.length!==2||shelfOf(columns[0].modules[0]))return null;
+ const mine=seen(columns[alone].box),other=seen(columns[1-alone].box);
+ const apart=mine&&other&&(alone?other.right<=mine.left+2:other.left>=mine.right-2);   // false when stacked, as on phones
+ return apart&&inside(other,Math.min(30,other.height*.15))?{mode:"sides",section,side:alone?"left":"right",r:other}:null;
+}
+// The two places keep their size and shape; the pictures and their descriptions change places.
+function swapPictures(a,b){
+ for(const name of ["src","srcset","sizes","alt","title","width","height","onerror","data-fallback","data-png","data-no-zoom"]){
+  const one=a.getAttribute(name),two=b.getAttribute(name);
+  for(const [el,value] of [[a,two],[b,one]])value===null?el.removeAttribute(name):el.setAttribute(name,value);
+ }
+ for(const prop of ["objectFit","objectPosition"]){const one=a.style[prop],two=b.style[prop];if(one!==two){a.style[prop]=two;b.style[prop]=one}}
+ for(const el of [a,b])if(!el.getAttribute("style"))el.removeAttribute("style");
+}
+// Puts a picture to the left or right of another one, making a row of pictures if there is not one yet.
+function putBeside(target,el){
+ ensureModuleStyles();ensureStyles("gs-gallery-styles",GALLERY_STYLES);
+ const other=target.unit,make=()=>pageDoc.createElement("div");
+ const mine=shelfOf(el)&&blocks(el.parentElement).length===1?el.parentElement:make();
+ if(mine!==el.parentElement)mine.append(el);
+ let slot=other.parentElement;
+ if(!shelfOf(other)){
+  const row=make();row.className="gs-gallery gs-photos"+(other.matches(".gs-module,.gs-gap")?" gs-module":"");
+  slot=make();other.before(row);slot.append(other);row.append(slot);
+ }
+ slot[target.side==="left"?"before":"after"](mine);
+ for(const x of [other,el]){x.classList.remove("gs-module","gs-gap");if(!x.getAttribute("class"))x.removeAttribute("class")}
+}
 // Where a drop at this point of the preview would put things.
-function dropTarget(x,y,moving){
+function dropTarget(x,y,moving,kind){
  const d=frame.contentDocument,header=d?.querySelector("header");
  if(!d||y<Math.max(0,header?.getBoundingClientRect().bottom||0))return null;
  const seen=el=>inPreview(el)?.getBoundingClientRect();
@@ -1336,6 +1394,8 @@ function dropTarget(x,y,moving){
  const edge=Math.min(40,here.r.height*.2);
  if(y<here.r.top+edge)return between(here,false);
  if(y>here.r.bottom-edge)return between(here,true);
+ const sideways=sideTarget(here.section,x,y,moving,kind);
+ if(sideways)return sideways;
  const columns=(modulesOf(here.section)||[]).map(c=>({...c,r:seen(c.box)})).filter(c=>c.r&&c.r.height&&!(moving&&moving.contains(c.box)));
  if(!columns.length)return between(here,y>(here.r.top+here.r.bottom)/2);
  const away=r=>Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom));
@@ -1347,7 +1407,9 @@ function dropTarget(x,y,moving){
 }
 // True when dropping here would leave the box exactly where it is.
 function staysPut(target,unit){
- if(!unit||target.between||unit.parentElement!==target.box)return false;
+ if(target.mode==="beside"&&unit&&shelfOf(unit)&&blocks(unit.parentElement).length===1)
+  return unit.parentElement===target.unit.parentElement[target.side==="left"?"previousElementSibling":"nextElementSibling"];
+ if(!unit||target.mode||target.between||unit.parentElement!==target.box)return false;
  const rest=blocks(target.box),following=rest[rest.indexOf(unit)+1]||null;
  return target.before===following;
 }
@@ -1383,7 +1445,7 @@ function dragMove(x,y,buttons){
 function showDrop(){
  const d=frame.contentDocument,r=frame.getBoundingClientRect(),panel=$("sectionsPanel").getBoundingClientRect();
  const over=drag.x>=r.left&&drag.x<=r.right&&drag.y>=r.top&&drag.y<=r.bottom&&!(panel.width&&drag.x>=panel.left&&drag.x<=panel.right&&drag.y>=panel.top);
- drag.target=over?dropTarget(drag.x-r.left,drag.y-r.top,drag.unit):null;
+ drag.target=over?dropTarget(drag.x-r.left,drag.y-r.top,drag.unit,drag.kind):null;
  const ghost=$("dragGhost");ghost.textContent=drag.label;
  ghost.style.left=Math.min(drag.x+14,innerWidth-ghost.offsetWidth-4)+"px";ghost.style.top=(drag.y+16)+"px";
  let line=d.getElementById("gs-drop");
@@ -1394,10 +1456,22 @@ function showDrop(){
   line.firstChild.style.cssText="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#0a84ff;color:#fff;font:800 13px system-ui,sans-serif;letter-spacing:0;text-transform:none;padding:4px 12px;border-radius:999px;border:2px solid #fff;white-space:nowrap";
   d.body.append(line);
  }
- const t=drag.target,width=Math.max(60,Math.min(t.line.w,d.documentElement.clientWidth));
- line.style.left=t.line.x+"px";line.style.width=width+"px";
- line.style.top=Math.max(3,Math.min(t.line.y-3,r.height-9))+"px";
- line.firstChild.textContent=staysPut(t,drag.unit)?"Stays here":t.between?"New section here":drag.kind?"Add here":"Move here";
+ const t=drag.target,wide=d.documentElement.clientWidth;
+ // A flat line means above or below, an upright line means left or right, and a box means these two change places.
+ const box=t.mode==="swap"||t.mode==="sides",upright=t.mode==="beside";
+ const place=box?{left:t.r.left,top:t.r.top,width:t.r.width,height:t.r.height}
+  :upright?{left:Math.max(0,Math.min((t.side==="left"?t.r.left:t.r.right)-3,wide-6)),top:t.r.top,width:6,height:t.r.height}
+  :{left:t.line.x,top:Math.max(3,Math.min(t.line.y-3,r.height-9)),width:Math.max(60,Math.min(t.line.w,wide)),height:6};
+ for(const [name,value] of Object.entries(place))line.style[name]=value+"px";
+ line.style.background=box?"rgba(10,132,255,.22)":"#0a84ff";
+ line.style.border=box?"4px solid #0a84ff":"0";line.style.boxSizing="border-box";
+ // The label stays on screen even when the picture is taller than the window or at its edge.
+ const label=line.firstChild,seen=(Math.max(place.top,0)+Math.min(place.top+place.height,r.height))/2;
+ label.style.top=upright||box?(seen-place.top-(box?4:0))+"px":"50%";
+ label.textContent=staysPut(t,drag.unit)?"Stays here":t.mode==="swap"?"Swap pictures":t.mode==="sides"?"Move to the "+t.side:upright?"Put on the "+t.side:t.between?"New section here":drag.kind?"Add here":"Move here";
+ label.style.left="50%";
+ const edges=label.getBoundingClientRect(),shift=edges.left<4?4-edges.left:edges.right>wide-4?wide-4-edges.right:0;
+ if(shift)label.style.left="calc(50% + "+shift+"px)";
 }
 // Scrolls the page while something is held near the top or bottom of the preview.
 function dragScroll(){
@@ -1427,7 +1501,7 @@ function endDrag(drop){
 }
 function placeBox(target,kind,unit){
  if(busy||!pageDoc||!token)return;
- const dark=!target.between&&darkOnDark(target.section);
+ const dark=!target.between&&!target.mode&&darkOnDark(target.section);
  const from=unit&&sectionsOf(pageDoc).find(s=>s.contains(unit));
  checkpoint();lastCheckpoint="";
  let el=unit;
@@ -1435,7 +1509,11 @@ function placeBox(target,kind,unit){
   el=newModule(kind);
   if(target.between&&kind==="heading"){const h2=pageDoc.createElement("h2");h2.className=el.className;h2.textContent=el.textContent;el=h2}
  }
- if(target.between){
+ const trade=target.mode==="swap"||target.mode==="sides";
+ if(target.mode==="swap"){swapPictures(target.from,target.img);el=target.img}
+ else if(target.mode==="sides"){const [a,b]=modulesOf(target.section).map(c=>c.box);a.before(b)}
+ else if(target.mode==="beside")putBeside(target,el);
+ else if(target.between){
   const section=newSection("text"),holder=section.querySelector(".gs-wrap>div");
   if(unit){ensureModuleStyles();el.classList.add("gs-module")}
   holder.replaceChildren(el);
@@ -1448,7 +1526,7 @@ function placeBox(target,kind,unit){
  }
  // Whatever has been moved must shrink to fit its new home, especially on phones.
  ensureStyles("gs-move-styles","main .gs-moved{min-width:0;max-width:100%}main .gs-moved img,main img.gs-moved{display:block;max-width:100%;height:auto}main :has(>.gs-moved)>*{min-width:0}");
- el.classList.add("gs-moved");
+ if(!trade)el.classList.add("gs-moved");
  tidyGalleries();
  // Words stay readable when they move between light and dark backgrounds.
  if(el.matches(WORDS)){
@@ -1469,7 +1547,7 @@ function placeBox(target,kind,unit){
  const list=editableList(pageDoc);
  selected=list.indexOf(el);if(selected<0)selected=list.findIndex(x=>el.contains(x));
  render(true);fillSeo();refresh();
- message(!kind?"Moved. Check Mobile view too, then save. Undo puts it back.":kind==="picture"?"Picture space added. Press Replace or Library to choose a picture.":(kind==="heading"?"Heading":"Text")+" added. Double-click it to write.","ok");
+ message(target.mode==="swap"?"Pictures swapped. Check Mobile view too, then save. Undo puts them back.":!kind?"Moved. Check Mobile view too, then save. Undo puts it back.":kind==="picture"?"Picture space added. Press Replace or Library to choose a picture.":(kind==="heading"?"Heading":"Text")+" added. Double-click it to write.","ok");
 }
 
 /* ---------- Page SEO ---------- */
@@ -1723,6 +1801,13 @@ $("floatingTools").addEventListener("click",event=>{
  if(action==="left"||action==="center"||action==="right")return align(action);
  if(action==="up"||action==="down")return move(action==="up"?-1:1);
  if(action==="reset")return setStyles(Object.fromEntries(STYLE_PROPS.map(p=>[p,""])));
+ if(action==="zoom"){
+  checkpoint();
+  const off=!el.hasAttribute("data-no-zoom");
+  for(const x of [el,views[selected]])x.toggleAttribute("data-no-zoom",off);
+  showZoom(el);refresh();positionToolbar();
+  return message(off?"This picture will not enlarge when clicked. Save to publish.":"Visitors can click this picture to see it bigger. Save to publish.","ok");
+ }
  if(action==="fit")return setStyles({objectFit:computed().objectFit==="cover"?"contain":"cover"});
  if(action==="bigger"||action==="smaller")return resizeText(action==="bigger"?2:-2);
  if(action==="narrow"||action==="wide"){

@@ -59,6 +59,9 @@ main{position:relative;flex:1;min-height:0;overflow:hidden;display:flex}
 #sectionList .styles{margin-top:8px;padding-top:8px;border-top:1px solid #dbceb2;display:flex;flex-direction:column;gap:6px}
 #sectionList .styles strong{font-size:.72rem}
 #sectionList .styles .row button[aria-pressed=true]{background:#231a15;color:#fff5e6}
+#sectionList .styles .own,#sectionBar .styles .own{display:flex;gap:6px;align-items:center}
+#sectionList .styles input[type=color],#sectionBar .styles input[type=color]{width:46px;height:32px;margin:0;padding:3px;border:1px solid #b9a67f;border-radius:8px;background:#fff;cursor:pointer;flex:none}
+#sectionList .styles input[data-hex],#sectionBar .styles input[data-hex]{width:92px;height:32px;margin:0;padding:0 8px;border:1px solid #b9a67f;border-radius:8px;background:#fff;color:#231a15;font:13px ui-monospace,Menlo,monospace;flex:none}
 #sectionList .styles p{margin:0;font-size:.72rem}
 .modules{margin-top:9px;border-top:1px solid #e6dac6;padding-top:9px;display:flex;flex-direction:column;gap:7px}
 #moduleFields{display:flex;flex-direction:column;gap:7px;position:sticky;top:60px;z-index:2;background:#fff;padding:6px 0;border-bottom:1px solid #e6dac6}
@@ -779,8 +782,24 @@ function looksDark(section){
  const view=inPreview(section),text=view&&brightness(frame.contentWindow.getComputedStyle(view.querySelector("h1,h2,h3,p")||view).color);
  return text!==null&&text>.6;
 }
+// "#1f5c3a" from anything that is a hex colour code (with or without #, 3 or 6 characters), otherwise "".
+function hexColour(text){
+ const m=String(text).trim().match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);if(!m)return"";
+ return"#"+(m[1].length===3?[...m[1]].map(c=>c+c).join(""):m[1]).toLowerCase();
+}
+// Whether white words ("dark") or near-black words ("cream") read better on a colour.
+function themeFor(hex){
+ const [r,g,b]=[1,3,5].map(n=>{const c=parseInt(hex.slice(n,n+2),16)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4});
+ const light=.2126*r+.7152*g+.0722*b+.05;
+ return 1.05/light>=light/.0535?"dark":"cream";
+}
+// colour is "" (as designed), "dark", "cream" or a hex code of your own.
 function paintSection(section,colour){
- if(colour){
+ const own=colour&&colour.startsWith("#")?colour:"";
+ section.removeAttribute("data-gs-custom");section.style.removeProperty("--gs-custom");
+ if(own){
+  section.setAttribute("data-gs-colour",themeFor(own));section.setAttribute("data-gs-custom","");section.style.setProperty("--gs-custom",own);
+ }else if(colour){
   section.setAttribute("data-gs-colour",colour);
   if(colour==="dark"&&!section.style.getPropertyValue("--gs-dark"))section.style.setProperty("--gs-dark",pageDark());
  }else{
@@ -792,6 +811,38 @@ function paintSection(section,colour){
 function putBackdrop(section,src){
  if(!section.hasAttribute("data-gs-colour"))paintSection(section,looksDark(section)?"dark":"cream");
  section.setAttribute("data-gs-picture","");setBackdrop(section,src);
+}
+// The colour a section is at the moment, as a hex code, to start the picker from.
+function colourNow(section,i){
+ const own=section.style.getPropertyValue("--gs-custom").trim();if(own)return hexColour(own);
+ const w=frame.contentWindow;
+ for(let view=frame.contentDocument?.querySelector("main")?.children[i];view?.nodeType===1;view=view.parentElement){
+  const s=w.getComputedStyle(view);
+  for(const found of [s.backgroundColor,(s.backgroundImage.match(/rgba?\([^)]*\)/)||[""])[0]]){
+   const [r,g,b,a=1]=(found.match(/[\d.]+/g)||[]).map(Number);
+   if(a>=.5&&b!==undefined)return"#"+[r,g,b].map(n=>Math.round(n).toString(16).padStart(2,"0")).join("");
+  }
+ }
+ return"#f8f1e4";
+}
+// A colour of your own goes straight onto the page and the preview without redrawing, so the picker stays open.
+let pickingColour=false;
+function ownColour(input){
+ const i=Number(input.dataset.index),panel=input.closest(".styles"),section=pageDoc&&sectionsOf(pageDoc)[i],hex=hexColour(input.value);
+ if(busy||!token||!section)return;
+ if(!hex){
+  input.value=colourNow(section,i);
+  return message("That is not a colour code. Use six numbers or letters A to F, such as #1f5c3a.","error");
+ }
+ if(selected>=0||editing){finishEditing();clearSelection()}
+ checkpoint("own-colour "+loaded.path+" "+i);
+ currentSection=i;
+ paintSection(section,hex);
+ const view=frame.contentDocument?.querySelector("main")?.children[i];if(view)paintSection(view,hex);
+ for(const other of panel.querySelectorAll("input[data-own]"))other.value=hex;
+ for(const b of panel.querySelectorAll('button[data-style="colour"]'))b.setAttribute("aria-pressed","false");
+ pickingColour=true;refresh();pickingColour=false;
+ message("Section colour is "+hex+". The words turn light or dark so they can be read. Save to publish.","ok");
 }
 function redrawSection(section,text){
  currentSection=sectionsOf(pageDoc).indexOf(section);
@@ -839,7 +890,7 @@ async function uploadBackdrop(file){
 }
 function stylePanel(section,i){
  const panel=document.createElement("div");panel.className="styles";
- const colour=section.getAttribute("data-gs-colour")||"",picture=section.hasAttribute("data-gs-picture"),fade=section.getAttribute("data-gs-fade")||"medium";
+ const own=section.hasAttribute("data-gs-custom"),colour=own?"own":section.getAttribute("data-gs-colour")||"",picture=section.hasAttribute("data-gs-picture"),fade=section.getAttribute("data-gs-fade")||"medium";
  const group=(title,choices)=>{
   const head=document.createElement("strong");head.textContent=title;
   const row=document.createElement("div");row.className="row";
@@ -852,18 +903,25 @@ function stylePanel(section,i){
  };
  group("Colour",[["As designed","colour","",!colour],["Dark","colour","dark",colour==="dark"],["Cream","colour","cream",colour==="cream"]]);
  group("Background picture",[["🖼 Library","library",""],["📷 Upload","upload",""],["Remove","remove","",undefined,!picture]]);
+ const choose=document.createElement("input"),code=document.createElement("input"),mine=document.createElement("div");
+ choose.type="color";choose.title="Pick any colour";choose.setAttribute("aria-label","Pick any colour");
+ code.type="text";code.maxLength=7;code.spellcheck=false;code.title="Type or paste a hex colour code, then press Enter";code.setAttribute("aria-label","Hex colour code");code.dataset.hex="";
+ for(const input of [choose,code]){input.dataset.own="";input.dataset.index=i;input.value=colourNow(section,i);input.disabled=busy}
+ mine.className="row own";mine.append(choose,code);
+ const title=document.createElement("strong");title.textContent="Your own colour";
+ panel.children[1].after(title,mine);
  if(picture)group("How strong is the picture?",[["Faint","fade","faint",fade==="faint"],["Medium","fade","medium",fade==="medium"],["Strong","fade","strong",fade==="strong"]]);
  return panel;
 }
 function listSections(){
  const list=$("sectionList");
  if(!pageDoc){list.replaceChildren();return}
- if(!$("sectionsPanel").classList.contains("open"))return;
+ if(!$("sectionsPanel").classList.contains("open")||pickingColour)return;
  const all=sectionsOf(pageDoc);
  // Only rebuild when something changed, so keyboard focus is not lost while typing.
  const open=all.indexOf(openSection),columns=open<0?null:modulesOf(openSection);
  const outline=columns?columns.map(c=>c.modules.map(m=>moduleName(m)+(m===pickedModule?"*":"")+itemsOf(m).map(i=>moduleName(i)+(i===pickedModule?"*":"")).join(","))).join("/"):"";
- const state=currentSection+"|"+busy+"|"+open+"|"+outline+"|"+all.indexOf(styleSection)+"|"+all.map(s=>["data-gs-colour","data-gs-picture","data-gs-fade"].map(a=>s.getAttribute(a)).join()).join()+"|"+all.map((s,i)=>sectionName(s,i)+(isHidden(s)?" (hidden)":"")).join("|");
+ const state=currentSection+"|"+busy+"|"+open+"|"+outline+"|"+all.indexOf(styleSection)+"|"+all.map(s=>["data-gs-colour","data-gs-picture","data-gs-fade"].map(a=>s.getAttribute(a)).join()+s.style.getPropertyValue("--gs-custom")).join()+"|"+all.map((s,i)=>sectionName(s,i)+(isHidden(s)?" (hidden)":"")).join("|");
  if(list.dataset.state===state&&list.children.length)return;
  list.dataset.state=state;
  moduleRefs=[];
@@ -1140,7 +1198,7 @@ function pickSection(i){
 // When a section starts at the top of the screen, move it down a little so its bar does not cover the heading.
 function roomForBar(){
  const view=frame.contentDocument?.querySelector("main")?.children[barSection];if(!view)return;
- const top=frame.contentDocument.querySelector("header")?.offsetHeight||0,want=top+($("sectionBar").offsetHeight||50)+12,y=view.getBoundingClientRect().top;
+ const top=frame.contentDocument.querySelector("header")?.offsetHeight||0,want=top+($("sectionBar").offsetHeight||50)+16,y=view.getBoundingClientRect().top;
  if(y<want-1&&y>top-200)frame.contentWindow.scrollBy({top:y-want,behavior:"instant"});
  placeSectionBar();
 }
@@ -1188,7 +1246,7 @@ function barAction(button){
  if(busy||!pageDoc||i<0)return;
  if(action==="done")return dropSection();
  if(action==="columns")return setColumns(i,Number(button.dataset.count));
- if(action==="colour"){barColours=!barColours;return drawSectionBar()}
+ if(action==="colour"){barColours=!barColours;drawSectionBar();return roomForBar()}
  if(action==="add")$("newSection").value="text",$("videoFields").hidden=true;
  const before=frame.onload;
  changeSection(action,i);
@@ -2577,6 +2635,14 @@ $("sectionBar").onclick=e=>{
  const button=e.target.closest("button[data-bar]");
  if(button)barAction(button);
 };
+// The colour picker and hex box, wherever they are showing. Each time you open one is one step for Undo.
+for(const holder of [$("sectionBar"),$("sectionList")]){
+ holder.addEventListener("click",e=>{if(e.target.matches("input[data-own]"))lastCheckpoint=""});
+ holder.addEventListener("focusin",e=>{if(e.target.matches("input[data-own]"))lastCheckpoint=""});
+ holder.addEventListener("input",e=>{if(e.target.matches('input[type="color"][data-own]'))ownColour(e.target)});
+ holder.addEventListener("change",e=>{if(!e.target.matches("input[data-own]"))return;if(e.target.type==="text")lastCheckpoint="";ownColour(e.target)});
+ holder.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("input[data-hex]")){e.preventDefault();e.target.blur()}});
+}
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&barSection>=0&&!$("library").open)dropSection()});
 $("sectionList").onclick=e=>{
  const choice=e.target.closest("button[data-style]");

@@ -89,6 +89,12 @@ html main>section[data-gs-picture][data-gs-colour=dark]:is(*,#_#_){--gs-card:rgb
 html main>section[data-gs-picture][data-gs-colour=dark][data-gs-fade=faint]:is(*,#_#_){--gs-wash:rgba(12,9,7,.85)}
 html main>section[data-gs-picture][data-gs-colour=dark][data-gs-fade=strong]:is(*,#_#_){--gs-wash:rgba(12,9,7,.45)}
 html main>section[data-gs-colour]:is(*,#_#_)::before,html main>section[data-gs-colour]:is(*,#_#_)::after{content:none!important}
+/* A colour of your own: the words turn white or near-black, whichever reads better on it. */
+html main>section[data-gs-custom]:is(*,#_#_#_){--gs-back:var(--gs-custom);--gs-text:#0f0b08;--gs-head:#0f0b08;--gs-accent:#0f0b08;--gs-link:#0f0b08;--gs-glow:var(--gs-custom);--gs-wash:color-mix(in srgb,var(--gs-custom) 76%,transparent)}
+html main>section[data-gs-custom][data-gs-colour=dark]:is(*,#_#_#_){--gs-text:#fff;--gs-head:#fff;--gs-accent:#fff;--gs-link:#fff}
+html main>section[data-gs-custom][data-gs-fade=faint]:is(*,#_#_#_){--gs-wash:color-mix(in srgb,var(--gs-custom) 88%,transparent)}
+html main>section[data-gs-custom][data-gs-fade=strong]:is(*,#_#_#_){--gs-wash:color-mix(in srgb,var(--gs-custom) 50%,transparent)}
+main>section[data-gs-custom] p a:not(.btn,.pill){text-decoration:underline}
 main>section[data-gs-colour] :is(.fact,.world-card,.callout-card,.card,.upcoming-game,.info-card,.shop-panel,.app,.step,.range-card,.adventure-card,.connect-card,.game-card){background:var(--gs-card)!important;border-color:var(--gs-line)!important}
 /* Words follow the section, except on buttons and on the picture tiles, which keep their own colours. */
 main>section[data-gs-colour] :not(:is(.btn,.pill,.app-link,.upcoming-link,.upcoming-release,.nav-cta,.step>b,.page-buttons a,.feature,button,svg),:is(.btn,.pill,.app-link,.upcoming-link,.upcoming-release,.nav-cta,.page-buttons a,.feature,button,svg) *){color:var(--gs-text)!important}

@@ -104,3 +104,31 @@ main>section[data-gs-colour] a:not(.btn,.pill,.app-link,.upcoming-link,.nav-cta,
 main>section[data-gs-colour] :is(.btn-outline,.btn-secondary,.page-buttons a.outline,#_#_#_#_){color:var(--gs-head)!important;background:transparent!important;border-color:var(--gs-head)!important}
 main>section[data-gs-colour] .gallery-item{color:#f6ead6!important}
 main>section[data-gs-picture]:not([data-gs-fade=faint]) :is(h1,h2,h3,p,.eyebrow):not(.feature *){text-shadow:0 0 10px var(--gs-glow),0 0 3px var(--gs-glow)}
+
+/* ---------- Field-note panels (APOC) ----------
+   A <div class="field-card"> holding a small label, a heading and a paragraph.
+   The numbers add themselves, and bold words show in yellow. */
+@font-face{font-family:"Stardos Stencil";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/stardos-stencil-latin-700-normal.woff2") format("woff2")}
+@font-face{font-family:"Courier Prime";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/courier-prime-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"Courier Prime";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/courier-prime-latin-700-normal.woff2") format("woff2")}
+main .world-grid.field-notes{grid-template-columns:repeat(4,minmax(0,1fr));gap:1.4rem;counter-reset:field}
+@media (max-width:1080px){main .world-grid.field-notes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:620px){main .world-grid.field-notes{grid-template-columns:minmax(0,1fr)}}
+main .field-card{position:relative;min-width:0;padding:3.75rem 1.875rem 2.5rem;border:1px solid #4a4b44;border-radius:6px;counter-increment:field;color:#dcdcd5;font-size-adjust:none;text-align:left;
+ background:repeating-linear-gradient(135deg,#dfbf45 0 12px,#171814 12px 24px) top/100% 13px no-repeat,linear-gradient(180deg,#2b2d27,#1f201b);box-shadow:inset 0 0 28px rgba(0,0,0,.28),0 12px 32px rgba(0,0,0,.28)}
+main .field-card::before{content:"";position:absolute;inset:8px;border:1px dashed rgba(255,255,255,.13);pointer-events:none}
+main .field-card::after{content:counter(field,decimal-leading-zero);position:absolute;top:25px;right:22px;width:35px;height:34px;display:grid;place-items:center;background:#dfbf45;color:#141510;font:700 .875rem/1 "Courier Prime","Courier New",monospace;transform:rotate(2deg)}
+main .field-card :is(h3,p,strong,#_){font-size-adjust:none;max-width:none}
+main .field-card :is(h3,#_){font-family:"Stardos Stencil","Stencil",Georgia,serif;font-size:1.875rem;font-weight:700;line-height:1.08;letter-spacing:0;text-transform:uppercase;color:#fff;margin:0 0 1.25rem;overflow-wrap:break-word}
+main .field-card :is(p,#_):not(.mission,.quote){font-family:"Courier Prime","Courier New",monospace;font-size:1.0625rem;line-height:1.5;color:#dcdcd5;margin:0;text-wrap:pretty}
+main .field-card :is(p.field-label,#_):not(.mission,.quote){font-size:.75rem;font-weight:700;line-height:1.4;letter-spacing:.2em;text-transform:uppercase;color:#cdb54f;margin:0 0 1.4rem}
+main .field-card :is(strong,b,#_){color:#dfbf45;font-weight:700}
+/* The panels keep their own colours when the section colour is changed */
+@media screen{
+ main>section[data-gs-colour] .field-card:is(*,#_#_#_#_),main>section[data-gs-colour] .field-card:is(*,#_#_#_#_) p{color:#dcdcd5!important}
+ main>section[data-gs-colour] .field-card:is(*,#_#_#_#_) h3{color:#fff!important}
+ main>section[data-gs-colour] .field-card:is(*,#_#_#_#_) p.field-label{color:#cdb54f!important}
+ main>section[data-gs-colour] .field-card:is(*,#_#_#_#_) :is(strong,b){color:#dfbf45!important}
+ main>section[data-gs-picture] .field-card:is(*,#_#_#_#_) :is(h3,p){text-shadow:none!important}
+}
+@media print{main .field-card{background:#fff;border-color:#999}main .field-card::before,main .field-card::after{content:none}}

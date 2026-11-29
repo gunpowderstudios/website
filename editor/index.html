@@ -154,7 +154,9 @@ body.moving-tools iframe{pointer-events:none}
 #libraryGrid span{overflow-wrap:anywhere;line-height:1.35}
 #libraryGrid em{font-style:normal;font-weight:800;color:#9a4b0a}
 #libraryGrid li{position:relative}
-#libraryGrid button.remove{position:absolute;top:10px;right:10px;width:auto;padding:5px 9px;font-weight:800;color:#a12b20;background:#fffdf8;box-shadow:0 2px 8px #0004}
+#libraryGrid button.remove,#libraryGrid button.rename{position:absolute;top:10px;right:10px;width:auto;padding:5px 9px;font-weight:800;color:#a12b20;background:#fffdf8;box-shadow:0 2px 8px #0004}
+#libraryGrid button.rename{right:auto;left:10px;color:#241e17}
+#libraryGrid button.rename:hover{background:#231a15;color:#fff5e6;border-color:#231a15;box-shadow:none}
 #libraryGrid button.remove:hover{background:#a62b22;color:#fff;border-color:#a62b22;box-shadow:none}
 @media(max-width:850px){.top-controls{width:100%}#floatingTools{gap:3px;padding:5px}#floatingTools button{padding:5px 7px}}
 </style>
@@ -1593,7 +1595,7 @@ async function sitePictures(){
  const paths=new Set((await siteFiles()).filter(p=>p.startsWith("images/")&&IMAGE_LINK.test(p)&&!/^images\/(share\/|favicon|apple-touch-icon|section-placeholder)/.test(p)));
  uploads.forEach(u=>paths.add(u.path));
  // Where a picture is stored as both PNG and WebP, show it once.
- const list=[...paths].filter(p=>!(/\.png$/i.test(p)&&paths.has(p.replace(/png$/i,"webp"))));
+ const list=[...paths].filter(p=>!deleted.has(p)&&!(/\.png$/i.test(p)&&paths.has(p.replace(/png$/i,"webp"))));
  // Added just now (newest first), then earlier uploads, then the original site pictures.
  const recent=uploads.map(u=>u.path);
  const rank=p=>recent.includes(p)?-1-recent.indexOf(p):p.startsWith("images/uploads/")?0:1;
@@ -1637,8 +1639,10 @@ async function fillLibrary(){
    if(address.pathname===current){button.classList.add("in-use");name.append(" ",Object.assign(document.createElement("em"),{textContent:"· Current"}))}
    if(upload&&!upload.uploaded)name.append(" ",Object.assign(document.createElement("em"),{textContent:"· Not saved yet"}));
    button.append(img,name);li.append(button);
-   // Only pictures added in the editor can be deleted; the original site pictures are protected.
+   // Only pictures added in the editor can be renamed or deleted; the original site pictures are protected.
    if(path.startsWith("images/uploads/")){
+    const rename=document.createElement("button");rename.type="button";rename.className="rename";rename.dataset.rename=path;
+    rename.textContent="Rename";rename.setAttribute("aria-label","Rename "+file);li.append(rename);
     const remove=document.createElement("button");remove.type="button";remove.className="remove";remove.dataset.remove=path;
     remove.textContent="Delete";remove.setAttribute("aria-label","Delete "+file);li.append(remove);
    }
@@ -1674,12 +1678,22 @@ async function uploadToLibrary(files){
  $("libraryGrid").scrollTop=0;
 }
 const deleted=new Set();   // pictures removed this session
+const pageName=file=>[...$("headerPage").options].find(o=>o.value===file)?.textContent||file;
+// The website's files that can mention a picture.
+const wordFiles=async()=>(await siteFiles()).filter(f=>/\.(html|css|js|json|xml)$/i.test(f)&&f!=="editor/index.html");
+// A file as GitHub holds it, in base64. Files over 1MB have to be asked for separately.
+async function fileData(result){
+ if(result.content)return result.content.replace(/\s/g,"");
+ const response=await fetch("https://api.github.com/repos/"+OWNER+"/"+REPO+"/git/blobs/"+result.sha,{cache:"no-store",
+  headers:{"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}});
+ if(!response.ok){const error=Error("GitHub could not send the file ("+response.status+")");error.status=response.status;throw error}
+ return(await response.json()).content.replace(/\s/g,"");
+}
 // The names of the pages (or style files) that show a picture. Fails rather than guessing.
 async function placesUsing(path){
  const mention=path.replace(/^images\//,""),places=[];
- const pageName=file=>[...$("headerPage").options].find(o=>o.value===file)?.textContent||file;
  if(serialize(pageDoc).includes(mention))places.push(pageName(loaded.path)+" (open now)");
- const files=(await siteFiles()).filter(f=>/\.(html|css|js|json|xml)$/i.test(f)&&f!=="editor/index.html");
+ const files=await wordFiles();
  await Promise.all(files.map(async file=>{
   const text=fromBase64((await github(file)).content);
   if(text.includes(mention)&&!places.includes(pageName(file)+" (open now)"))places.push(pageName(file));
@@ -1715,6 +1729,88 @@ async function deletePicture(path){
   if(deleted.has(path))$("libraryGrid").querySelector('button[data-path="'+path+'"]')?.parentElement.remove();
   libraryMessage(result,type);
  }
+ message(result,type||"ok");
+}
+// Points the page that is open, including its undo history and anything copied, at a renamed picture.
+function repointOpenPage(swap){
+ for(const el of pageDoc.querySelectorAll("*")){
+  for(const attr of el.attributes){const next=swap(attr.value);if(next!==attr.value)attr.value=next}
+  if(el.tagName==="STYLE"){const next=swap(el.textContent);if(next!==el.textContent)el.textContent=next}
+ }
+ undoStack=undoStack.map(swap);redoStack=redoStack.map(swap);
+ loaded.guard=swap(loaded.guard);
+ if(clipboard)clipboard.html=swap(clipboard.html);
+}
+let renaming=false;
+// Gives an uploaded picture a new file name and updates every page that uses it. The old copy is
+// removed last, so if anything stops partway no page is left without its picture.
+async function renamePicture(path){
+ if(busy||!token||!pageDoc||!path.startsWith("images/uploads/"))return;
+ finishEditing();
+ const file=path.split("/").pop(),ending=file.split(".").pop(),upload=uploads.find(u=>u.path===path);
+ const typed=prompt("New name for "+file+"\n\n(."+ending+" is added for you)",file.slice(0,-ending.length-1));
+ if(typed===null)return libraryMessage("Nothing was renamed.");
+ const name=slugify(typed.trim().replace(/\.(png|jpe?g|webp|gif|avif)$/i,"")).slice(0,60);
+ if(!name)return libraryMessage("Nothing was renamed: the new name needs some letters or numbers.","error");
+ const fresh=name+"."+ending,next="images/uploads/"+fresh;
+ if(next===path)return libraryMessage("That is already its name.");
+ const mention=new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?![\\w-])","g");
+ const swap=text=>text.replace(mention,next);
+ clearSelection();
+ busy=renaming=true;refresh();
+ let result="",type="",done=false,started=false;
+ try{
+  libraryMessage("Checking where "+file+" is used…");
+  const unsaved=!!upload&&!upload.uploaded;   // it only exists in this browser so far
+  const find=at=>github(at).catch(error=>{if(error.status===404)return null;throw error});
+  const old=unsaved?null:await github(path),there=await find(next);
+  // The same picture already under the new name means an earlier rename stopped partway: carry on.
+  if(uploads.some(u=>u.path===next&&!u.uploaded)||(there&&there.sha!==old?.sha))throw Error("There is already a different picture called "+fresh+". Choose another name.");
+  const found=[];
+  if(!unsaved)await Promise.all((await wordFiles()).map(async at=>{
+   const got=await github(at),text=fromBase64(await fileData(got));
+   if(swap(text)!==text)found.push({file:at,sha:got.sha,text});
+  }));
+  const names=found.map(x=>pageName(x.file)).sort();
+  if(!confirm("Rename "+file+" to "+fresh+"?"+(names.length?"\n\nThese use it, and will be updated and saved straight away: "+names.join(", ")+".":""))){
+   result="Nothing was renamed.";
+  }else{
+   if(!unsaved){
+    libraryMessage("Renaming "+file+"…");
+    if(!there){await github(next,"PUT",{message:"Rename website image "+file+" to "+fresh,content:await fileData(old),branch:BRANCH})}
+    started=true;
+    for(const page of found){
+     libraryMessage("Updating "+pageName(page.file)+"…");
+     const text=swap(page.text),open=page.file===loaded.path&&page.sha===loaded.sha;
+     const saved=await github(page.file,"PUT",{message:"Use renamed picture "+fresh+" on "+page.file,content:toBase64(new TextEncoder().encode(text)),sha:page.sha,branch:BRANCH});
+     if(page.file.endsWith(".html"))rememberSave(open?loaded:{path:page.file,raw:page.text},text);
+     // The open page now matches GitHub again, apart from any changes not saved yet.
+     if(open){loaded.sha=saved.content.sha;loaded.savedHTML=swap(loaded.savedHTML);repointOpenPage(swap)}
+    }
+   }
+   // Show it from this browser until the website has published the new name.
+   let copy=upload;
+   if(!copy){
+    const bytes=Uint8Array.from(atob(await fileData(old)),c=>c.charCodeAt(0)),blob=new Blob([bytes],{type:"image/"+(ending==="jpg"?"jpeg":ending)});
+    copy={blob,url:URL.createObjectURL(blob),uploaded:true};
+   }
+   if(!unsaved)await github(path,"DELETE",{message:"Delete website image "+file+" (renamed to "+fresh+")",sha:old.sha,branch:BRANCH});
+   uploads=uploads.filter(u=>u!==upload&&u.path!==next);
+   copy.path=next;uploads.push(copy);
+   repointOpenPage(swap);deleted.add(path);deleted.delete(next);
+   done=true;
+   result=file+" is now "+fresh+"."+(names.length?" Updated: "+names.join(", ")+".":"")+(unsaved?" Press Save to GitHub to publish it.":isDirty()?" This page still has other changes to save.":"");
+  }
+ }catch(error){
+  type="error";
+  result=started?"Renaming stopped partway, and both copies have been kept so no picture is missing. Press Rename on "+file+" again and type "+name+" to finish. "+explain(error)
+   :"Nothing was renamed. "+explain(error);
+ }
+ busy=renaming=false;
+ if(done||started){render(true);fillSeo()}
+ refresh();
+ if($("library").open&&(done||started)){$("libraryGrid").replaceChildren();await fillLibrary()}
+ libraryMessage(result,type);
  message(result,type||"ok");
 }
 async function usePicture(button){
@@ -2716,6 +2812,7 @@ $("libraryFiles").onchange=async e=>{const files=[...e.target.files];e.target.va
 $("libraryClose").onclick=()=>$("library").close();
 $("librarySearch").oninput=filterLibrary;
 $("libraryGrid").onclick=e=>{
+ const rename=e.target.closest("button[data-rename]");if(rename)return renamePicture(rename.dataset.rename);
  const remove=e.target.closest("button[data-remove]");if(remove)return deletePicture(remove.dataset.remove);
  const b=e.target.closest("button[data-path]");if(b)usePicture(b);
 };
@@ -2778,7 +2875,7 @@ window.addEventListener("resize",positionToolbar);
 new ResizeObserver(()=>positionToolbar()).observe(frame);
 $("depthHandle").onpointerdown=e=>startResize(e,"depth");
 $("widthHandle").onpointerdown=e=>startResize(e,"width");
-window.addEventListener("beforeunload",e=>{commitText();if(isDirty()){e.preventDefault();e.returnValue=""}});
+window.addEventListener("beforeunload",e=>{commitText();if(renaming||isDirty()){e.preventDefault();e.returnValue=""}});
 
 $("headerRemember").checked=!!savedToken();
 // The Edit link on each page opens the editor on that page.

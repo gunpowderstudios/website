@@ -2,7 +2,7 @@
    Before launch, delete this file and the <script ... dev-tools.js> line on each page, or move the link. */
 (function () {
   "use strict";
-  var VERSION = "v3.32"; /* change this one line to bump the version */
+  var VERSION = "v3.33"; /* change this one line to bump the version */
   window.SITE_VERSION = VERSION;
 
   /* The editor only needs the number, which it shows in its own header. */
@@ -64,8 +64,8 @@
     document.addEventListener("error", fromGitHub, true);
     document.write(saved.html);
     document.close();
-    /* The same for pictures behind sections. */
-    document.querySelectorAll("main>[data-gs-picture]").forEach(function (section) {
+    /* The same for pictures behind sections and cards. */
+    document.querySelectorAll("main>[data-gs-picture], main [data-gs-cardpic]").forEach(function (section) {
       var found = section.style.backgroundImage.match(/url\("?([^")]+)/);
       if (!found || found[1].indexOf("images/uploads/") < 0) return;
       var test = new Image();

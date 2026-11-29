@@ -97,6 +97,7 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
 #palette div{display:flex;gap:6px}
 #palette button{flex:1;padding:9px 4px;background:#eee5d5;color:#2c2317;cursor:grab;touch-action:none;user-select:none}
 #floatingTools .tool-pair{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#floatingTools .tool-card[hidden]{display:none}
 #floatingTools #floatLink{max-width:210px}
 #floatingTools #floatUrl{width:250px;max-width:100%}
 #floatingTools .tool-link[hidden],#floatingTools #floatUrl[hidden]{display:none}
@@ -190,6 +191,7 @@ body.moving-tools iframe{pointer-events:none}
  <div class="preview" id="previewShell"><iframe id="preview" title="Website page preview" sandbox="allow-same-origin"></iframe></div>
  <div id="floatingTools" role="toolbar" aria-label="Edit selected page element">
   <button type="button" id="toolGrip" title="Drag to move this toolbar out of the way. Double-click to put it back." aria-label="Move this toolbar">⠿</button>
+  <span class="tool-card tool-pair" hidden><span class="tool-label">🖼 Card picture</span><button data-float="cardLibrary" title="Choose a picture for behind this card">Library</button><button data-float="cardUpload" title="Upload a picture for behind this card">Upload</button><button data-float="cardReset" title="Go back to the first picture">Original</button></span>
   <div class="tool-text">
    <select id="floatHeading" aria-label="Text style" title="Text style"><option value="P">Paragraph</option><option value="H1">H1</option><option value="H2">H2</option><option value="H3">H3</option><option value="H4">H4</option></select>
    <button data-float="edit" title="Edit the words (or double-click the text)">✎ Edit text</button>
@@ -411,6 +413,7 @@ function render(keepScroll=false){
  editableList(copy).forEach((el,i)=>el.dataset.editorId=String(i));
  copy.querySelectorAll("main .gs-video").forEach(previewVideo);
  copy.querySelectorAll("main>[data-gs-picture]").forEach(section=>{const path=backdrop(section),u=uploadFor(path);if(u)setBackdrop(section,u.url)});
+ copy.querySelectorAll("main [data-gs-cardpic]").forEach(card=>{const u=uploadFor(cardPicture(card));if(u)setCardUrl(card,u.url)});
  // Pictures uploaded in this session are not on the live preview site yet.
  copy.querySelectorAll("img").forEach(img=>{const u=uploadFor(img.getAttribute("src"));if(u){img.removeAttribute("onerror");img.setAttribute("src",u.url)}});
  frame.onload=()=>{
@@ -456,6 +459,7 @@ function bindPreview(d){
   "main>.editor-section{outline:4px dashed #f89317!important;outline-offset:-4px}"+
   "main>[data-gs-hidden]{opacity:.35!important;filter:grayscale(1)}"+
   ".editor-module{outline:4px solid #ff8125!important;outline-offset:3px}"+
+  ".editor-card{outline:3px dashed #ff8125!important;outline-offset:3px}"+
   "[data-editor-id].editor-picked{outline:4px solid #ff8125!important;outline-offset:3px}"+
   "[data-editor-id].editor-inline{outline:3px solid #f89317!important;outline-offset:4px;white-space:normal!important;min-height:1.2em;cursor:text!important}";
  d.head.append(style);
@@ -495,6 +499,7 @@ function bindPreview(d){
    return;
   }
   finishEditing();clearSelection();followClick(e.target);
+  if(pickCard(e.target))return;
   if(!link)return;
   const href=link.getAttribute("href");
   if(href.startsWith("#"))d.getElementById(href.slice(1))?.scrollIntoView();
@@ -580,7 +585,7 @@ function finishEditing(){
 /* ---------- Selection and floating tools ---------- */
 function clearSelection(){
  views[selected]?.classList.remove("editor-picked");
- selected=-1;lastCheckpoint="";linkWords=null;clickedLink=null;
+ selected=-1;lastCheckpoint="";linkWords=null;clickedLink=null;showCard(null);
  $("floatingTools").classList.remove("visible","text-mode","image-mode","video-mode");
 }
 function select(id){
@@ -605,6 +610,7 @@ function select(id){
  for(const name of ["duplicate","copy"])bar.querySelector("[data-float="+name+"]").hidden=!copyUnit(el);
  bar.querySelector("[data-float=paste]").disabled=!clipboard;
  showLink();
+ showCard(cardOf(el));
  positionToolbar();
 }
 // Pictures enlarge when clicked (see lightbox.js), except links and the slideshow.
@@ -617,7 +623,8 @@ function positionToolbar(){
  const bar=$("floatingTools"),view=views[selected];
  if(!view||!bar.classList.contains("visible"))return;
  if(barSpot)return placeBar(barSpot.x,barSpot.y);     // you moved it, so it stays where you put it
- const main=frame.closest("main"),er=view.getBoundingClientRect(),fr=frame.getBoundingClientRect(),mr=main.getBoundingClientRect();
+ const card=!editing&&frame.contentDocument.querySelector(".editor-card");   // keep clear of a card's picture
+ const main=frame.closest("main"),er=(card||view).getBoundingClientRect(),fr=frame.getBoundingClientRect(),mr=main.getBoundingClientRect();
  const top=fr.top-mr.top+er.top,bottom=fr.top-mr.top+er.bottom;
  let y=top-bar.offsetHeight-9;                          // above the selection
  if(y<8)y=bottom+9;                                     // otherwise below it
@@ -762,12 +769,13 @@ async function uploadBackdrop(file){
   message("Preparing optimised image…");
   const image=await encodeImage(file);
   const path=await freePath("background-"+(slugify(file.name.replace(/\.[^.]+$/,"")).slice(0,50)||"image"),image.extension);
-  if(loaded===target.page&&pageDoc.contains(target.section)){
+  if(loaded===target.page&&pageDoc.contains(target.card||target.section)){
    uploads.push({path,blob:image.blob,url:URL.createObjectURL(image.blob),uploaded:false});deleted.delete(path);ready=path;
   }
  }catch(error){message("Could not prepare the picture: "+explain(error),"error")}
  busy=false;refresh();
  if(!ready)return;
+ if(target.card)return changeCardPicture(target.card,"../".repeat(loaded.path.split("/").length-1)+ready);
  checkpoint();putBackdrop(target.section,"../".repeat(loaded.path.split("/").length-1)+ready);
  redrawSection(target.section,"Background picture added. Choose how strong it looks, then save.");
 }
@@ -1274,10 +1282,10 @@ function filterLibrary(){
  }
  if($("libraryGrid").children.length&&!busy)libraryMessage(!shown?"No picture names match your search.":libraryTarget.section?"Click a picture to put it behind this section. Nothing changes on the website until you save.":libraryTarget.element?"Click a picture to use it. Nothing changes on the website until you save.":"These are the website's pictures. To put one on a page, click a picture on the page, then press Library.");
 }
-async function openLibrary(section=null){
+async function openLibrary(section=null,card=null){
  if(!pageDoc||!token)return;
- const element=!section&&items[selected]?.tagName==="IMG"?items[selected]:null;
- libraryTarget={id:selected,element,section,page:loaded};
+ const element=!section&&!card&&items[selected]?.tagName==="IMG"?items[selected]:null;
+ libraryTarget={id:selected,element,section,card,page:loaded};
  $("librarySearch").value="";$("libraryGrid").replaceChildren();
  $("library").showModal();
  await fillLibrary();
@@ -1288,7 +1296,8 @@ async function fillLibrary(){
  try{
   const paths=await sitePictures();
   if(libraryTarget!==target||!$("library").open)return;
-  const current=target.element&&new URL(target.element.getAttribute("src")||"",pageBase(loaded.path)).pathname;
+  const shown=target.element?target.element.getAttribute("src"):target.card?(target.card.hasAttribute("data-gs-cardpic")?cardPicture(target.card):(frame.contentWindow.getComputedStyle(inPreview(target.card)).backgroundImage.match(CSS_URL)||[])[1]):"";
+  const current=shown&&new URL(shown,pageBase(loaded.path)).pathname;
   $("libraryGrid").replaceChildren(...paths.map(path=>{
    const li=document.createElement("li"),button=document.createElement("button"),img=document.createElement("img"),name=document.createElement("span");
    const file=path.split("/").pop(),upload=uploads.find(u=>u.path===path),address=new URL(path,siteRoot());
@@ -1384,6 +1393,11 @@ async function deletePicture(path){
 async function usePicture(button){
  const target=libraryTarget,path=button.dataset.path;
  if(!target||busy)return;
+ if(target.card){
+  $("library").close();
+  if(loaded!==target.page||!pageDoc.contains(target.card))return message("The page changed, so nothing was added. Try again.","error");
+  return changeCardPicture(target.card,"../".repeat(loaded.path.split("/").length-1)+path);
+ }
  if(target.section){
   $("library").close();
   if(loaded!==target.page||!pageDoc.contains(target.section))return message("The page changed, so nothing was added. Try again.","error");
@@ -1558,6 +1572,55 @@ function pasteCopy(){
  ensureMovedStyles();el.classList.add("gs-moved");
  if(el.matches(WORDS))keepReadable(el,anchor?dark:false);
  finishCopy(el,anchor?"Pasted underneath. Drag it where you want it.":"Pasted into a new section below this one. Drag it where you want it.");
+}
+
+/* ---------- Cards with a picture behind their words ---------- */
+const CSS_URL=/url\(["']?(.*?)["']?\)/;
+const cardPicture=card=>(card.style.backgroundImage.match(CSS_URL)||[])[1]||"";
+const setCardUrl=(card,src)=>{card.style.backgroundImage=card.style.backgroundImage.replace(CSS_URL,()=>'url("'+src+'")')};
+// The box around this element that has a picture behind it. Whole sections have their own Colour button.
+function cardOf(el){
+ for(let n=el;n&&n.closest("main")&&n.tagName!=="MAIN"&&n.parentElement.tagName!=="MAIN";n=n.parentElement){
+  const view=inPreview(n);
+  if(view&&frame.contentWindow.getComputedStyle(view).backgroundImage.includes("url("))return n;
+ }
+ return null;
+}
+function showCard(card){
+ frame.contentDocument?.querySelectorAll(".editor-card").forEach(x=>x.classList.remove("editor-card"));
+ document.querySelector("#floatingTools .tool-card").hidden=!card;
+ if(!card)return;
+ inPreview(card).classList.add("editor-card");
+ document.querySelector('[data-float="cardReset"]').disabled=!card.hasAttribute("data-gs-cardpic");
+}
+// A click on the picture itself picks the first words in that card, which brings up the card's buttons.
+function pickCard(view){
+ if(!token||!pageDoc)return false;
+ const steps=[];let n=view;
+ for(;n&&n.tagName!=="MAIN";n=n.parentElement)steps.unshift(n.parentElement?[...n.parentElement.children].indexOf(n):0);
+ if(!n||!steps.length)return false;
+ const card=cardOf(steps.reduce((x,i)=>x?.children[i]||x,pageDoc.querySelector("main")));
+ const id=card?items.findIndex(item=>card.contains(item)):-1;
+ if(id<0)return false;
+ select(id);message("Card picture: choose Library or Upload to change the picture behind this card.");
+ return true;
+}
+// Only the picture changes. The shading over it stays, so the words can still be read.
+function putCardPicture(card,src){
+ const shaded=frame.contentWindow.getComputedStyle(inPreview(card)).backgroundImage;
+ card.style.backgroundImage=shaded.replace(/url\("(?:[^"\\]|\\.)*"\)/,()=>'url("'+src+'")');
+ card.setAttribute("data-gs-cardpic","");
+}
+function changeCardPicture(card,src){
+ if(!pageDoc.contains(card))return;
+ finishEditing();checkpoint();lastCheckpoint="";
+ if(src)putCardPicture(card,src);
+ else{
+  card.removeAttribute("data-gs-cardpic");card.style.removeProperty("background-image");
+  if(!card.getAttribute("style"))card.removeAttribute("style");
+ }
+ render(true);refresh();
+ message(src?"Card picture changed. Save to publish.":"Card is back to its first picture. Save to publish.","ok");
 }
 
 /* ---------- Links ---------- */
@@ -1993,7 +2056,7 @@ async function save(){
  if(gone)return message("Not saved: this page uses "+gone.split("/").pop()+", which you deleted. Choose another picture, or press Undo.","error");
  busy=true;refresh();
  try{
-  const used=new Set([...[...pageDoc.querySelectorAll("img[src]")].map(img=>img.getAttribute("src")),...sectionsOf(pageDoc).map(backdrop)].map(uploadFor));
+  const used=new Set([...[...pageDoc.querySelectorAll("img[src]")].map(img=>img.getAttribute("src")),...sectionsOf(pageDoc).map(backdrop),...[...pageDoc.querySelectorAll("main [data-gs-cardpic]")].map(cardPicture)].map(uploadFor));
   const pending=uploads.filter(u=>used.has(u)&&!u.uploaded);
   for(let i=0;i<pending.length;i++){
    const u=pending[i],content=toBase64(await u.blob.arrayBuffer());
@@ -2176,6 +2239,13 @@ $("floatingTools").addEventListener("click",event=>{
  if(action==="paste")return pasteCopy();
  if(action==="upload")return $("imageFile").click();
  if(action==="library")return openLibrary();
+ if(action.startsWith("card")){
+  const card=cardOf(items[selected]);if(!card)return;
+  finishEditing();
+  if(action==="cardLibrary")return openLibrary(null,card);
+  if(action==="cardUpload"){backdropTarget={card,page:loaded};return $("backdropFile").click()}
+  return changeCardPicture(card,"");
+ }
  if(action==="edit")return startEditing(selected);
  if(action==="section"){
   const index=sectionsOf(pageDoc).findIndex(section=>section.contains(items[selected]));

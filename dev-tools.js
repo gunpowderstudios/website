@@ -2,7 +2,7 @@
    Before launch, delete this file and the <script ... dev-tools.js> line on each page, or move the link. */
 (function () {
   "use strict";
-  var VERSION = "v3.28"; /* change this one line to bump the version */
+  var VERSION = "v3.29"; /* change this one line to bump the version */
   window.SITE_VERSION = VERSION;
 
   /* The editor only needs the number, which it shows in its own header. */
@@ -21,7 +21,7 @@
   var edit = document.createElement("a");
   edit.href = root + "editor/?page=" + encodeURIComponent(page);
   edit.textContent = "✎ Edit";
-  edit.style.cssText = "color:#21170a;background:#f89317;border-radius:999px;padding:3px 12px;text-decoration:none";
+  edit.style.cssText = "color:#21170a;background:#f89317;border-radius:999px;padding:3px 12px;text-decoration:none;white-space:nowrap";
   bar.append(version, edit);
   document.body.prepend(bar);
 
@@ -75,12 +75,21 @@
   if (window.gsSaved) { /* the saved page is on screen: say so, and watch for it to be published */
     var note = document.createElement("span");
     note.setAttribute("role", "status");
-    note.style.cssText = "margin-right:auto;color:#ffd08a";
-    bar.prepend(note);
+    var look = document.createElement("style"); /* glows while publishing, turns green when it is live */
+    look.textContent = "#devTools .gs-note{margin-right:auto;min-width:0;padding:3px 12px;border:1px solid;border-radius:14px;transition:background-color .6s,border-color .6s,color .6s}" +
+      "#devTools .gs-wait{color:#ffe2ad;background:#33210a;border-color:#f89317;animation:gsGlow 1.6s ease-in-out infinite}" +
+      "#devTools .gs-live{color:#fff;background:#15803d;border-color:#4ade80;animation:gsLive 2s ease-out 1}" +
+      "#devTools .gs-late{color:#ffd08a;border-color:#8a5a14}" +
+      "@keyframes gsGlow{0%,100%{box-shadow:0 0 2px 0 rgba(248,147,23,.35)}50%{box-shadow:0 0 13px 3px rgba(248,147,23,.9)}}" +
+      "@keyframes gsLive{0%{box-shadow:0 0 18px 6px rgba(74,222,128,.95)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}" +
+      "@media (prefers-reduced-motion:reduce){#devTools .gs-wait{animation:none;box-shadow:0 0 9px 2px rgba(248,147,23,.7)}#devTools .gs-live{animation:none}}";
+    bar.style.padding = "8px 12px"; /* room for the glow */
+    bar.prepend(look, note);
+    var say = function (state, words) { note.className = "gs-note gs-" + state; note.textContent = words; };
     var check = function () {
-      if (saved.done) { note.textContent = "Your latest save is published \u2713"; return; }
-      note.textContent = "Showing your latest save. GitHub is still publishing it for everyone else\u2026";
-      if (Date.now() - saved.time > WAIT) { note.textContent = "Not published yet. Refresh in a few minutes."; return; }
+      if (saved.done) { say("live", "Your latest save is published \u2713"); return; }
+      if (Date.now() - saved.time > WAIT) { say("late", "Not published yet. Refresh in a few minutes."); return; }
+      say("wait", "Showing your latest save. GitHub is still publishing it for everyone else\u2026");
       setTimeout(function () {
         published().then(function (live) {
           if (live === hash(saved.html)) { saved.done = true; forget(); }

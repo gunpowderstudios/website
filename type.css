@@ -68,8 +68,8 @@ main h1 :is(.eyebrow,#_){font-family:"Figtree",system-ui,sans-serif;font-size-ad
 
 /* ---------- Space between sections ----------
    Change --section-space to make every page roomier or tighter. */
-:root{--section-space:2rem}
-@media (max-width:720px){:root{--section-space:1.5rem}}
+:root{--section-space:3rem}
+@media (max-width:720px){:root{--section-space:2.25rem}}
 html main>section:not(.hero,.hero-slider,.table-view){padding-block:var(--section-space)}
 /* Top banners: no extra padding around them, and less space under their contents */
 html main>section.hero:has(>.hero-grid){padding-block:0}

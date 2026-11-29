@@ -24,8 +24,7 @@ Nothing here happens without Tim's explicit permission. The WordPress site stays
 
 ## Old addresses
 Same address on the new site: `/`, `/bag-of-dungeon/`, `/book-of-dungeon/`, `/bag-of-dungeon-2/`,
-`/bag-of-dungeon-legends/`, `/bodfigures/`, `/7moons/`, `/storytokens/`,
-`/the-first-chronicle-secrets-of-the-ancients/`, `/the-second-chronicle-the-darkness/`, `/the-third-chronicle-might-of-the-shadow-army/`, `/the-fourth-chronicle-a-cure-for-the-king/`,
+`/bag-of-dungeon-legends/`, `/bodfigures/`, `/7moons/`,
 `/kastles-card-game/`, `/rabbito/`, `/cheese/`, `/coming-soon/`, `/apoc/`, `/about-us/`, `/contact-us/`, `/shop/`, `/wholesale-board-games/`, `/apps/`.
 
 Everything else is being retired. Add these as 301 redirects in Cloudflare:
@@ -36,7 +35,8 @@ Everything else is being retired. Add these as 301 redirects in Cloudflare:
 | `/bod3d/` | `/apps/` |
 | `/product/...` and `/brand/...` | The matching game page |
 | `/basket/`, `/my-account/` | `/shop/` |
-| `/category/7-moons-story-tokens/` | `/storytokens/` |
+| `/category/7-moons-story-tokens/` | `/7moons/#storytokens` |
+| `/storytokens/` and the four `/the-...-chronicle-.../` pages | `/7moons/#storytokens` |
 | `/privacy-policy/`, `/cookies-policy/` | `/` (retired: Tim's decision, 28 Nov 2026) |
 | `/gunpowder-studios-ltd-board-games-product-safety-compliance/` | `/contact-us/` (retired: Tim's decision, 28 Nov 2026) |
 

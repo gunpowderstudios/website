@@ -97,6 +97,25 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
 #palette div{display:flex;gap:6px}
 #palette button{flex:1;padding:9px 4px;background:#eee5d5;color:#2c2317;cursor:grab;touch-action:none;user-select:none}
 #floatingTools .tool-pair{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#desktopOnly{display:none;position:fixed;inset:0;z-index:10000;align-items:center;justify-content:center;padding:24px;background:#17120e;color:#fff5de;text-align:center}
+#desktopOnly div{max-width:360px}
+#desktopOnly strong{display:block;font-size:1.6rem;line-height:1.2;margin-bottom:12px}
+#desktopOnly p{margin:0 0 12px;line-height:1.5}
+#desktopOnly .small{font-size:.85rem;color:#cdb99b}
+#desktopOnly a{display:inline-block;margin-top:8px;padding:12px 20px;border-radius:999px;background:#f89317;color:#21170a;font-weight:800;text-decoration:none}
+@media(max-width:899px),(hover:none) and (pointer:coarse){#desktopOnly{display:flex}body{overflow:hidden}}
+#sectionTab{position:absolute;z-index:90;background:#211b16;color:#fff5de;border:2px solid #f89317;border-radius:999px;font:800 12px/1 system-ui,sans-serif;padding:8px 13px;box-shadow:0 2px 10px #0006}
+#sectionBar{position:absolute;z-index:102;display:flex;flex-direction:column;gap:8px;max-width:calc(100% - 16px);width:max-content;background:#211b16;color:#fff5de;padding:8px;border-radius:12px;box-shadow:0 8px 28px #0007}
+#sectionBar[hidden],#sectionTab[hidden]{display:none}
+#sectionBar .bar-row,#sectionBar .row{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+#sectionBar button{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:6px 10px;border-radius:6px;border:1px solid #675446;background:#42362b;color:#fff5e6;font-size:12px}
+#sectionBar button:hover:not(:disabled,[aria-pressed=true]){background:#7e4b22}
+#sectionBar button:disabled{opacity:.4}
+#sectionBar button[aria-pressed=true]{background:#f89317;border-color:#f89317;color:#21170a;font-weight:800}
+#sectionBar .sep{height:25px;width:1px;background:#715d4b;margin:0 4px}
+#sectionBar .bar-label{font-size:11px;color:#f2d0a7;margin:0 3px}
+#sectionBar .styles{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;border-top:1px solid #4a3d31;padding-top:8px}
+#sectionBar .styles strong{font-size:11px;color:#f2d0a7;font-weight:600;margin-left:6px}
 #floatingTools .tool-card[hidden],#floatingTools .tool-frame[hidden],#floatingTools .tool-frame button[hidden]{display:none}
 .size-handle{position:absolute;z-index:101;transform:translate(-50%,-50%);background:#f89317;color:#21170a;border:2px solid #fff;border-radius:999px;box-shadow:0 2px 10px #0007;font:800 12px/1 system-ui,sans-serif;padding:8px 14px;min-height:30px;white-space:nowrap;touch-action:none;user-select:none}
 .size-handle[hidden]{display:none}
@@ -193,6 +212,8 @@ body.moving-tools iframe{pointer-events:none}
 
 <main>
  <div class="preview" id="previewShell"><iframe id="preview" title="Website page preview" sandbox="allow-same-origin"></iframe></div>
+ <button type="button" id="sectionTab" title="Change this section" hidden>▤ Edit section</button>
+ <div id="sectionBar" role="toolbar" aria-label="Edit this section" hidden></div>
  <button type="button" class="size-handle" id="depthHandle" title="Drag to make the frame deeper or shallower" aria-label="Drag to change the depth of the frame" hidden>⇕ Depth</button>
  <button type="button" class="size-handle" id="widthHandle" title="Drag to make this side wider or narrower" aria-label="Drag to change the width of the frame" hidden>⇔</button>
  <div id="floatingTools" role="toolbar" aria-label="Edit selected page element">
@@ -276,6 +297,7 @@ body.moving-tools iframe{pointer-events:none}
  </aside>
 </main>
 <input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif" hidden>
+<div id="desktopOnly" role="alertdialog" aria-labelledby="desktopTitle"><div><strong id="desktopTitle">Please edit on a computer</strong><p>The website editor needs a desktop or laptop with a mouse or trackpad.</p><p class="small">Already on a computer? Make this window wider.</p><a id="desktopBack" href="../">← Back to the website</a></div></div>
 <input id="backdropFile" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif" hidden>
 
 <div id="dragGhost" hidden></div>
@@ -403,7 +425,7 @@ const pageBase=path=>new URL(path.replace(/index\.html$/,""),siteRoot()).href;
 // The "Back to page" link and the editor's own address follow the chosen page, so a refresh stays on it.
 function followPage(){
  const path=$("headerPage").value;
- $("backToPage").href=pageBase(path);
+ $("backToPage").href=$("desktopBack").href=pageBase(path);
  history.replaceState(null,"","?page="+encodeURIComponent(path));
 }
 function showPublicPreview(){followPage();frame.onload=null;frame.removeAttribute("srcdoc");frame.src=pageBase($("headerPage").value)}
@@ -430,6 +452,7 @@ function render(keepScroll=false){
   bindPreview(d);showSlide(d,slide);
   if(scroll)frame.contentWindow.scrollTo({top:scroll,behavior:"instant"});
   if(selected>=0)select(selected);
+  paintColumns();
   if(pickedModule&&pageDoc.contains(pickedModule))showModule(pickedModule);
   else if(currentSection>=0&&$("sectionsPanel").classList.contains("open"))showSection(currentSection);
  };
@@ -468,6 +491,10 @@ function bindPreview(d){
   "main>[data-gs-hidden]{opacity:.35!important;filter:grayscale(1)}"+
   ".editor-module{outline:4px solid #ff8125!important;outline-offset:3px}"+
   ".editor-card{outline:3px dashed #ff8125!important;outline-offset:3px}"+
+  ".gs-add{grid-column:1/-1;display:flex!important;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;align-self:stretch;margin:12px 0 0;padding:10px;border:2px dashed #f89317;border-radius:14px;background:rgba(248,147,23,.08)}"+
+  ".gs-add.empty{min-height:180px;margin:0}"+
+  ".gs-add button{all:unset;box-sizing:border-box;cursor:pointer;background:#f89317;color:#21170a;border-radius:999px;padding:9px 15px;font:800 13px/1 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25)}"+
+  ".gs-add button:focus-visible{outline:3px solid #fff}"+
   "[data-editor-id].editor-picked{outline:4px solid #ff8125!important;outline-offset:3px}"+
   "[data-editor-id].editor-inline{outline:3px solid #f89317!important;outline-offset:4px;white-space:normal!important;min-height:1.2em;cursor:text!important}";
  d.head.append(style);
@@ -486,6 +513,8 @@ function bindPreview(d){
  d.addEventListener("pointercancel",()=>{if(drag?.fromPage)endDrag(false)},true);
  d.addEventListener("selectstart",e=>{if(drag)e.preventDefault()},true);
  const click=e=>{
+  const adder=e.target.closest(".gs-add button");
+  if(adder){e.preventDefault();return addToColumn(sectionAt(adder),Number(adder.parentElement.dataset.col),adder.dataset.add)}
   if(dropClick){dropClick=false;e.preventDefault();e.stopPropagation();return}  // the end of a drag is not a click
   const control=e.target.closest(".hero-prev,.hero-next,.hero-dot");
   if(control){
@@ -507,8 +536,9 @@ function bindPreview(d){
    return;
   }
   finishEditing();clearSelection();followClick(e.target);
-  if(pickCard(e.target))return;
-  if(!link)return;
+  if(pickCard(e.target)){return}
+  if(!link){const i=sectionAt(e.target);return i<0?dropSection():pickSection(i)}
+  dropSection();
   const href=link.getAttribute("href");
   if(href.startsWith("#"))d.getElementById(href.slice(1))?.scrollIntoView();
   else if(SHOP_LINK.test(href))message("Amazon and Etsy buttons are protected and cannot be changed here.");
@@ -548,7 +578,9 @@ function bindPreview(d){
    if(line)d.execCommand("insertText",false,line);
   });
  },true);
- d.addEventListener("scroll",positionToolbar,{passive:true});
+ d.addEventListener("scroll",()=>{$("sectionTab").hidden=true;positionToolbar()},{passive:true});
+ d.addEventListener("mousemove",hoverSection,{passive:true});
+ d.addEventListener("keydown",e=>{if(e.key==="Escape"&&!editing)dropSection()});
  d.addEventListener("load",positionToolbar,true);
 }
 
@@ -600,6 +632,8 @@ function clearSelection(){
 function select(id){
  if(!token){message("Connect GitHub to edit this page.");return}
  const el=items[id],view=views[id];if(!el||!view)return;
+ if(barSection>=0)dropSection();
+ $("sectionTab").hidden=true;
  if(selected!==id){views[selected]?.classList.remove("editor-picked");lastCheckpoint=""}
  selected=id;view.classList.add("editor-picked");
  const bar=$("floatingTools"),isImage=el.tagName==="IMG";
@@ -630,7 +664,7 @@ function showZoom(el){
  button.textContent="🔍 Enlarge: "+(el.hasAttribute("data-no-zoom")?"off":"on");
 }
 function positionToolbar(){
- positionHandles();
+ positionHandles();placeSectionBar();
  const bar=$("floatingTools"),view=views[selected];
  if(!view||!bar.classList.contains("visible"))return;
  bar.style.maxWidth="";
@@ -965,8 +999,219 @@ function changeSection(action,i){
  render(true);fillSeo();refresh();message(done,"ok");
 }
 
+/* ---------- The bar on the page for a whole section, and its columns ---------- */
+let barSection=-1,barColours=false;   // the section picked on the page, and whether its colours are showing
+const MOST_COLUMNS=4;
+const COLS_CSS='main .gs-cols{display:grid;gap:2.5rem;align-items:center}main .gs-cols>div{min-width:0}main .gs-cols .section-head{display:block;max-width:none;margin:0;text-align:left}main :where([data-gs-cols="1"]){grid-template-columns:minmax(0,1fr)!important}main :where([data-gs-cols="2"]){grid-template-columns:repeat(2,minmax(0,1fr))!important}main :where([data-gs-cols="3"]){grid-template-columns:repeat(3,minmax(0,1fr))!important}main :where([data-gs-cols="4"]){grid-template-columns:repeat(4,minmax(0,1fr))!important}main [data-gs-cols]>div>.gs-module:first-child{margin-top:0}main :is([data-gs-cols="3"],[data-gs-cols="4"]) :is(h1,h2,#_){font-size:clamp(1.7rem,2.4vw,2.2rem)}main [data-gs-cols="2"] :is(h2,#_){font-size:clamp(2rem,3.4vw,3.1rem)}main [data-gs-cols]>div{overflow-wrap:break-word}@media(max-width:900px){main :where([data-gs-cols]){grid-template-columns:minmax(0,1fr)!important}main [data-gs-cols]>div:empty{display:none}}@media(min-width:601px) and (max-width:900px){main :where([data-gs-cols="4"]){grid-template-columns:repeat(2,minmax(0,1fr))!important}}main :where([data-gs-cols="2"],[data-gs-cols="3"],[data-gs-cols="4"])>div :is(.feature-grid,.games-grid,.facts,.steps,.world-grid,.gallery,.chronicle-grid,.app-grid,.showcase-grid,.cards,.adventure-grid,.range-grid,.connect-grid,.ticks,.kastles-gallery-grid,.terms,.gs-gallery,.gs-photos,.gs-split,.content-grid,.intro,.callout-grid,.why,.hero-grid,.upcoming-game){grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))!important;grid-auto-flow:row!important;grid-auto-rows:auto!important}main :where([data-gs-cols="2"],[data-gs-cols="3"],[data-gs-cols="4"])>div :is(.feature-grid,.games-grid,.facts,.steps,.world-grid,.gallery,.chronicle-grid,.app-grid,.showcase-grid,.cards,.adventure-grid,.range-grid,.connect-grid,.ticks,.kastles-gallery-grid,.terms,.gs-gallery,.gs-photos,.gs-split,.content-grid,.intro,.callout-grid,.why,.hero-grid,.upcoming-game)>*{grid-column:auto!important;grid-row:auto!important;min-width:0}';
+// Where a section's columns are: {wrap, root, boxes} with no boxes when it is a single column.
+function layoutOf(section){
+ if(!section||section.querySelector(".hero-slider"))return null;
+ const wrap=section.querySelector(":scope>.wrap,:scope>.gs-wrap")||section;
+ let root=wrap;
+ while(!root.matches(LAYOUTS)){
+  const only=blocks(root);
+  if(only.length!==1||!(only[0].matches(LAYOUTS)||(only[0].tagName==="DIV"&&!only[0].className&&root!==section)))break;
+  root=only[0];
+ }
+ const split=root.matches(LAYOUTS)&&!root.matches(".gs-photos,.gs-gallery");
+ return{wrap,root:split?root:wrap,boxes:split?blocks(root):null};
+}
+const columnCount=section=>{const info=layoutOf(section);return info?info.boxes?.length||1:0};
+function setColumns(i,count){
+ if(busy||!pageDoc||!token)return;
+ finishEditing();clearSelection();
+ const section=sectionsOf(pageDoc)[i],info=layoutOf(section),now=columnCount(section);
+ if(!info||count===now||count<1||count>MOST_COLUMNS)return;
+ checkpoint();lastCheckpoint="";
+ ensureStyles("gs-cols-styles",COLS_CSS);
+ const column=()=>pageDoc.createElement("div");
+ let{wrap,root,boxes}=info;
+ if(!boxes){
+  root=column();root.className="gs-cols";
+  const first=column();
+  // a box that arranges its own contents (a grid of cards) keeps doing so inside the first column
+  const own=wrap===section?[]:[...wrap.classList].filter(name=>!/^(wrap|gs-wrap|gs-module)$/.test(name));
+  if(own.length){const inner=column();inner.className=own.join(" ");inner.append(...wrap.childNodes);wrap.classList.remove(...own);first.append(inner)}
+  else first.append(...wrap.childNodes);
+  root.append(first);wrap.append(root);boxes=[first];
+ }
+ if(count>boxes.length)for(let n=boxes.length;n<count;n++)root.append(column());
+ else{
+  // what was in the columns that go is moved to the bottom of the last one that stays
+  let keep=boxes[count-1];
+  const extra=boxes.slice(count).filter(holdsSomething);
+  boxes.slice(count).filter(x=>!extra.includes(x)).forEach(x=>x.remove());
+  if(extra.length){
+   ensureModuleStyles();keep=stackFor(keep);
+   for(const box of extra){
+    if(box.tagName==="DIV"&&(!box.className||box.matches(".gs-column"))){keep.append(...box.childNodes);box.remove()}
+    else keep.append(box);
+   }
+  }
+ }
+ root.classList.remove("gs-collapse");root.removeAttribute("data-gs-split");root.style.removeProperty("--gs-split");
+ if(count===1&&root.matches(".gs-cols")){root.before(...root.firstElementChild.childNodes);root.remove()}
+ else root.setAttribute("data-gs-cols",String(count));
+ if(root.isConnected&&!root.getAttribute("style"))root.removeAttribute("style");
+ if(protectedParts(pageDoc)!==loaded.guard){
+  pageDoc=parse("<!doctype html>"+undoStack.pop());render(true);refresh();
+  return message("Not changed: that would affect an Amazon or Etsy button.","error");
+ }
+ barSection=currentSection=i;openSection=null;pickedModule=null;
+ render(true);
+ const drawn=frame.onload;
+ frame.onload=event=>{drawn.call(frame,event);if(barSection===i){paintColumns();roomForBar()}};
+ refresh();
+ message(count>now?"Now "+count+" columns. Use the orange buttons to add words or a picture. Empty columns stay blank on the website.":"Now "+(count===1?"1 column":count+" columns")+". Anything from the removed columns has moved into the last one.","ok");
+}
+function addToColumn(i,c,kind){
+ if(busy||!pageDoc||!token||i<0)return;
+ finishEditing();clearSelection();
+ const section=sectionsOf(pageDoc)[i],info=layoutOf(section);if(!info)return;
+ let box=info.boxes?info.boxes[c]:info.root;if(!box)return;
+ checkpoint();lastCheckpoint="";ensureModuleStyles();
+ if(info.boxes)box=stackFor(box);
+ const el=newModule(kind);box.append(el);
+ dropSection();currentSection=i;
+ render(true);
+ const loadedPreview=frame.onload;
+ frame.onload=event=>{
+  loadedPreview?.call(frame,event);
+  const id=items.indexOf(el),view=inPreview(el);if(id<0||!view)return;
+  legible(el,view);
+  const box=view.getBoundingClientRect(),top=frame.contentDocument.querySelector("header")?.offsetHeight||0;
+  if(box.top<top||box.bottom>frame.clientHeight)frame.contentWindow.scrollTo({top:box.top+frame.contentWindow.scrollY-top-120,behavior:"instant"});
+  select(id);refresh();
+  if(kind==="picture")openLibrary();
+ };
+ selected=-1;refresh();
+ message(kind==="picture"?"Choose a picture, or upload one.":"Added. Double-click it to write your own words.","ok");
+}
+// New words must show up against whatever is behind them.
+function legible(el,view){
+ if(el.tagName==="IMG")return;
+ const lightness=colour=>{const [r,g,b,a=1]=(String(colour).match(/[\d.]+/g)||[]).map(Number);return a<.5||b===undefined?null:(.299*r+.587*g+.114*b)/255};
+ let back=null;
+ for(let n=view;n&&back===null;n=n.parentElement){const s=styleOf(n);back=lightness(s.backgroundColor)??lightness((s.backgroundImage.match(/rgba?\([^)]*\)/)||[""])[0])}
+ const text=lightness(styleOf(view).color);
+ if(back===null||text===null||Math.abs(back-text)>=.4)return;
+ for(const x of [el,view])x.style.color=back<.5?"rgb(246, 234, 214)":"rgb(42, 33, 25)";
+}
+// Which section of the page something in the preview belongs to.
+function sectionAt(view){
+ const main=frame.contentDocument?.querySelector("main");
+ let n=view?.nodeType===1?view:view?.parentElement;
+ while(n&&n.parentElement!==main)n=n.parentElement;
+ return n?[...main.children].indexOf(n):-1;
+}
+// The orange "add" buttons: in every empty column, and in each column of the picked section. Editor only.
+function paintColumns(){
+ const d=frame.contentDocument;if(!d||!pageDoc)return;
+ d.querySelectorAll(".gs-add").forEach(x=>x.remove());
+ if(!token){placeSectionBar();return}
+ sectionsOf(pageDoc).forEach((section,i)=>{
+  const info=layoutOf(section);if(!info)return;
+  const picked=i===barSection;
+  (info.boxes||[info.root]).forEach((box,c)=>{
+   const empty=!!info.boxes&&!holdsSomething(box);
+   if(!picked&&!(empty&&box.parentElement.matches("[data-gs-cols]")))return;
+   if(info.boxes&&!isStack(box))return;           // a framed picture: add to the column next to it
+   const view=inPreview(box);if(!view)return;
+   const adds=d.createElement("div");adds.className="gs-add"+(empty?" empty":"");adds.dataset.col=c;
+   for(const [kind,text] of [["text","+ Text"],["heading","+ Heading"],["picture","+ Picture"]]){
+    const b=d.createElement("button");b.type="button";b.dataset.add=kind;b.textContent=text;adds.append(b);
+   }
+   view.append(adds);
+  });
+ });
+ d.querySelectorAll("main>section.editor-section").forEach(x=>{if(!$("sectionsPanel").classList.contains("open"))x.classList.remove("editor-section")});
+ if(barSection>=0)d.querySelector("main").children[barSection]?.classList.add("editor-section");
+ drawSectionBar();
+}
+function pickSection(i){
+ if(!token)return message("Connect GitHub to edit this page.");
+ if(!pageDoc||busy||!sectionsOf(pageDoc)[i])return;
+ if(i!==barSection)barColours=false;
+ barSection=currentSection=i;$("sectionTab").hidden=true;
+ if($("sectionsPanel").classList.contains("open"))listSections();
+ paintColumns();roomForBar();
+ message("Section picked. Choose columns, colours and more from the bar. Press Esc when you are done.");
+}
+// When a section starts at the top of the screen, move it down a little so its bar does not cover the heading.
+function roomForBar(){
+ const view=frame.contentDocument?.querySelector("main")?.children[barSection];if(!view)return;
+ const top=frame.contentDocument.querySelector("header")?.offsetHeight||0,want=top+($("sectionBar").offsetHeight||50)+12,y=view.getBoundingClientRect().top;
+ if(y<want-1&&y>top-200)frame.contentWindow.scrollBy({top:y-want,behavior:"instant"});
+ placeSectionBar();
+}
+function dropSection(){
+ const was=barSection;barSection=-1;barColours=false;
+ $("sectionBar").hidden=true;$("sectionTab").hidden=true;
+ if(was>=0&&pageDoc)paintColumns();
+}
+function drawSectionBar(){
+ const bar=$("sectionBar"),section=pageDoc&&sectionsOf(pageDoc)[barSection];
+ if(!section||!token){bar.hidden=true;return}
+ const all=sectionsOf(pageDoc),count=columnCount(section),row=document.createElement("div");row.className="bar-row";
+ const label=text=>{const s=document.createElement("span");s.className="bar-label";s.textContent=text;return s};
+ const sep=()=>{const s=document.createElement("span");s.className="sep";return s};
+ const button=(text,action,title,off,pressed)=>{
+  const b=document.createElement("button");b.type="button";b.textContent=text;b.dataset.bar=action;b.title=title;b.disabled=busy||!!off;
+  if(pressed!==undefined)b.setAttribute("aria-pressed",String(pressed));return b;
+ };
+ if(count){
+  row.append(label("Columns"));
+  for(let n=1;n<=MOST_COLUMNS;n++){const b=button(String(n),"columns",n===1?"One column":n+" columns side by side",false,n===count);b.dataset.count=n;row.append(b)}
+  row.append(sep(),button("🎨 Colour","colour","Dark or cream, and a background picture",false,barColours));
+ }else row.append(label("Slideshow"));
+ row.append(button("↑","up","Move this section up",barSection===0),button("↓","down","Move this section down",barSection===all.length-1),
+  button("⧉ Duplicate","duplicate","Make a copy below",!count),button("+ New section","add","Add an empty section below"),
+  button(isHidden(section)?"Show":"Hide","hide",isHidden(section)?"Show this section to visitors again":"Hide this section from visitors until it is ready"),
+  button("🗑 Delete","delete","Delete this section"),sep(),button("✓ Done","done","Finish with this section"));
+ bar.replaceChildren(row);
+ if(barColours&&count)bar.append(stylePanel(section,barSection));
+ bar.hidden=false;placeSectionBar();
+}
+function placeSectionBar(){
+ const bar=$("sectionBar");if(barSection<0||!pageDoc)return;
+ const view=frame.contentDocument?.querySelector("main")?.children[barSection];if(!view||!bar.childElementCount)return;
+ const r=view.getBoundingClientRect(),fr=frame.getBoundingClientRect(),mr=frame.closest("main").getBoundingClientRect();
+ const top=frame.contentDocument.querySelector("header")?.offsetHeight||0;
+ bar.hidden=r.bottom<top+50||r.top>frame.clientHeight-40;if(bar.hidden)return;
+ // just above the section if there is room, otherwise along the top of what you can see of it
+ let y=r.top-bar.offsetHeight-6;if(y<top+6)y=Math.max(r.top,top)+8;
+ bar.style.left=Math.max(8,fr.left-mr.left+(fr.width-bar.offsetWidth)/2)+"px";
+ bar.style.top=(fr.top-mr.top+Math.min(y,frame.clientHeight-bar.offsetHeight-8))+"px";
+}
+function barAction(button){
+ const action=button.dataset.bar,i=barSection;
+ if(busy||!pageDoc||i<0)return;
+ if(action==="done")return dropSection();
+ if(action==="columns")return setColumns(i,Number(button.dataset.count));
+ if(action==="colour"){barColours=!barColours;return drawSectionBar()}
+ if(action==="add")$("newSection").value="text",$("videoFields").hidden=true;
+ const before=frame.onload;
+ changeSection(action,i);
+ barSection=currentSection;
+ if(barSection<0)return dropSection();
+ paintColumns();
+ if(frame.onload===before||action==="hide")return;
+ // keep the section you moved or added in front of you
+ const drawn=frame.onload;
+ frame.onload=event=>{drawn.call(frame,event);if(barSection>=0){showSection(barSection);placeSectionBar()}};
+}
+function hoverSection(e){
+ const tab=$("sectionTab"),i=token&&pageDoc&&selected<0&&barSection<0&&!drag&&!busy?sectionAt(e.target):-1;
+ const view=i<0?null:frame.contentDocument.querySelector("main").children[i];
+ if(!view){tab.hidden=true;return}
+ const r=view.getBoundingClientRect(),fr=frame.getBoundingClientRect(),mr=frame.closest("main").getBoundingClientRect();
+ const top=frame.contentDocument.querySelector("header")?.offsetHeight||0;
+ tab.dataset.index=i;tab.hidden=r.bottom<top+50;
+ tab.style.left=(fr.left-mr.left+10)+"px";tab.style.top=(fr.top-mr.top+Math.max(r.top,top)+8)+"px";
+}
+
 /* ---------- Modules: the pieces inside a section ---------- */
-const LAYOUTS=".hero-grid,.intro,.content-grid,.callout-grid,.why,.gs-split,.gs-gallery";   // side-by-side columns
+const LAYOUTS=".hero-grid,.intro,.content-grid,.callout-grid,.why,.gs-split,.gs-gallery,.gs-cols";   // side-by-side columns
 const FRAMES=".photo,.hero-image,.hero-art,.hero-visual,.image-card,.seal";               // styled picture holders
 let openSection=null,pickedModule=null,moduleRefs=[];
 const blocks=el=>[...el.children].filter(c=>!/^(BR|SCRIPT|STYLE)$/.test(c.tagName));
@@ -1450,7 +1695,7 @@ function tidyAfterDelete(section,box){
  if(box.isConnected&&box!==section&&!holdsSomething(box))box.replaceChildren();
  const columns=grid||box.gsParent;
  if(columns&&columns.matches(".gs-photos"))tidyGalleries();
- if(columns&&columns.matches(LAYOUTS)&&!columns.matches(".gs-gallery")&&columns.children.length<=2){
+ if(columns&&columns.matches(LAYOUTS)&&!columns.matches(".gs-gallery,[data-gs-cols]")&&columns.children.length<=2){
   ensureStyles("gs-collapse-styles","main .gs-collapse>div:empty{display:none!important}main .gs-collapse:has(>div:empty),main .gs-collapse:has(>:only-child){grid-template-columns:minmax(0,1fr)!important}main .gs-collapse>:only-child{grid-column:1/-1!important}main .gs-collapse:has(>div:empty)>:not(:empty),main .gs-collapse>:only-child{min-height:0}main .gs-collapse:has(>div:empty)>:not(:empty) img,main .gs-collapse>:only-child img{position:static;height:auto;max-height:85vh;object-fit:contain}");
   columns.classList.add("gs-collapse");
  }
@@ -2191,7 +2436,7 @@ async function load(path){
   const raw=fromBase64(result.content),doc=parse(raw);
   if(!doc.querySelector("main"))throw Error("This page has no editable content area.");
   pageDoc=doc;loaded={path,sha:result.sha,raw,savedHTML:serialize(doc),guard:protectedParts(doc)};
-  undoStack=[];redoStack=[];editing=null;slide=0;currentSection=-1;openSection=null;pickedModule=null;
+  undoStack=[];redoStack=[];editing=null;slide=0;currentSection=-1;openSection=null;pickedModule=null;dropSection();
   $("headerPage").value=path;
   render();fillSeo();
   message("Page loaded. Click text or a picture to select it, double-click text to type, or drag it to move it.","ok");
@@ -2275,7 +2520,7 @@ function disconnect(){
  if(isDirty()&&!confirm("Discard unsaved edits and disconnect?"))return;
  try{localStorage.removeItem(TOKEN_KEY)}catch{}
  if(loaded)$("headerPage").value=loaded.path;
- token="";pageDoc=null;loaded=null;items=[];undoStack=[];redoStack=[];
+ token="";pageDoc=null;loaded=null;items=[];undoStack=[];redoStack=[];dropSection();
  clearSelection();views=[];uploads.forEach(u=>URL.revokeObjectURL(u.url));uploads=[];
  $("headerRemember").checked=false;$("seoPanel").classList.remove("open");openSections(false);
  refresh();showPublicPreview();message("Disconnected and removed any saved token.","ok");
@@ -2325,6 +2570,14 @@ $("addVideo").onclick=addVideo;
 for(const id of ["videoLink","videoHeading"])$(id).onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addVideo()}};
 $("videoUrl").onchange=changeVideo;
 $("videoUrl").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();changeVideo()}};
+$("sectionTab").onclick=()=>pickSection(Number($("sectionTab").dataset.index));
+$("sectionBar").onclick=e=>{
+ const choice=e.target.closest("button[data-style]");
+ if(choice){changeStyle(choice.dataset.style,choice.dataset.value,Number(choice.dataset.index));return paintColumns()}
+ const button=e.target.closest("button[data-bar]");
+ if(button)barAction(button);
+};
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&barSection>=0&&!$("library").open)dropSection()});
 $("sectionList").onclick=e=>{
  const choice=e.target.closest("button[data-style]");
  if(choice)return changeStyle(choice.dataset.style,choice.dataset.value,Number(choice.dataset.index));
@@ -2425,6 +2678,7 @@ $("floatingTools").addEventListener("click",event=>{
  if(action==="edit")return startEditing(selected);
  if(action==="section"){
   const index=sectionsOf(pageDoc).findIndex(section=>section.contains(items[selected]));
+  if(!$("sectionsPanel").classList.contains("open")){finishEditing();clearSelection();return pickSection(index)}
   const section=sectionsOf(pageDoc)[index],picked=moduleContaining(section,items[selected]),id=selected;
   finishEditing();currentSection=index;openSection=section;pickedModule=picked;openSections(true);
   ($("sectionList").querySelector(".module.current")||$("sectionList").children[index])?.scrollIntoView({block:"nearest"});

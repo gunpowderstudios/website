@@ -65,3 +65,13 @@ main .info-card h3 a[href^="mailto:"]{font-size:min(1em,6.5cqi);overflow-wrap:an
 main h1 :is(.eyebrow,#_){font-family:"Figtree",system-ui,sans-serif;font-size-adjust:.535;line-height:1.55;text-wrap:wrap}
 /* Pictures state their size in the page (stops jumping while loading) but still scale */
 :where(img[width][height]){height:auto}
+
+/* ---------- Space between sections ----------
+   Change --section-space to make every page roomier or tighter. */
+:root{--section-space:2rem}
+@media (max-width:720px){:root{--section-space:1.5rem}}
+html main>section:not(.hero,.hero-slider,.table-view){padding-block:var(--section-space)}
+/* Top banners: no extra padding around them, and less space under their contents */
+html main>section.hero:has(>.hero-grid){padding-block:0}
+html main>section.hero:not(:has(.hero-slide))>.hero-grid{padding-bottom:var(--section-space)}
+html main>section.intro-hero{padding-top:2.5rem}

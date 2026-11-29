@@ -2,7 +2,7 @@
    Before launch, delete this file and the <script ... dev-tools.js> line on each page, or move the link. */
 (function () {
   "use strict";
-  var VERSION = "v3.31"; /* change this one line to bump the version */
+  var VERSION = "v3.32"; /* change this one line to bump the version */
   window.SITE_VERSION = VERSION;
 
   /* The editor only needs the number, which it shows in its own header. */
@@ -64,6 +64,17 @@
     document.addEventListener("error", fromGitHub, true);
     document.write(saved.html);
     document.close();
+    /* The same for pictures behind sections. */
+    document.querySelectorAll("main>[data-gs-picture]").forEach(function (section) {
+      var found = section.style.backgroundImage.match(/url\("?([^")]+)/);
+      if (!found || found[1].indexOf("images/uploads/") < 0) return;
+      var test = new Image();
+      test.onerror = function () {
+        section.style.backgroundImage = section.style.backgroundImage.replace(found[1],
+          "https://raw.githubusercontent.com/gunpowderstudios/website/main/" + found[1].slice(found[1].indexOf("images/uploads/")));
+      };
+      test.src = new URL(found[1], location.href).href;
+    });
   }
 
   /* Update an open tab as soon as the editor saves, and when you come back with the Back button. */

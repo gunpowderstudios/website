@@ -75,3 +75,26 @@ html main>section:not(.hero,.hero-slider,.table-view){padding-block:var(--sectio
 html main>section.hero:has(>.hero-grid){padding-block:0}
 html main>section.hero:not(:has(.hero-slide))>.hero-grid{padding-bottom:var(--section-space)}
 html main>section.intro-hero{padding-top:2.5rem}
+
+/* ---------- Section colours and background pictures (chosen in the editor) ----------
+   data-gs-colour="dark" or "cream" repaints a section; data-gs-picture adds a faded photo behind it.
+   Shop and download buttons keep their own colours. */
+html main>section[data-gs-colour]:is(*,#_#_){--gs-back:#f8f1e4;--gs-text:#2c261d;--gs-head:#17120e;--gs-accent:#7d4d10;--gs-link:#8c1f19;--gs-card:#fffaf0;--gs-line:rgba(23,21,17,.16);--gs-wash:rgba(248,241,228,.8);--gs-glow:rgba(248,241,228,.95);
+ background-color:var(--gs-back);background-image:none;color:var(--gs-text)!important}
+html main>section[data-gs-colour=dark]:is(*,#_#_){--gs-back:var(--gs-dark,#17120e);--gs-text:#ece3d3;--gs-head:#fff6e6;--gs-accent:#e8bd68;--gs-link:#ffd48a;--gs-card:rgba(255,255,255,.07);--gs-line:rgba(255,255,255,.18);--gs-wash:rgba(12,9,7,.7);--gs-glow:rgba(0,0,0,.85)}
+html main>section[data-gs-picture]:is(*,#_#_){background-size:cover;background-position:center;background-repeat:no-repeat}
+html main>section[data-gs-picture][data-gs-fade=faint]:is(*,#_#_){--gs-wash:rgba(248,241,228,.9)}
+html main>section[data-gs-picture][data-gs-fade=strong]:is(*,#_#_){--gs-wash:rgba(248,241,228,.55)}
+html main>section[data-gs-picture][data-gs-colour=dark]:is(*,#_#_){--gs-card:rgba(12,9,7,.68)}
+html main>section[data-gs-picture][data-gs-colour=dark][data-gs-fade=faint]:is(*,#_#_){--gs-wash:rgba(12,9,7,.85)}
+html main>section[data-gs-picture][data-gs-colour=dark][data-gs-fade=strong]:is(*,#_#_){--gs-wash:rgba(12,9,7,.45)}
+html main>section[data-gs-colour]:is(*,#_#_)::before,html main>section[data-gs-colour]:is(*,#_#_)::after{content:none!important}
+main>section[data-gs-colour] :is(.fact,.world-card,.callout-card,.card,.upcoming-game,.info-card,.shop-panel,.app,.step,.range-card,.adventure-card,.connect-card,.game-card){background:var(--gs-card)!important;border-color:var(--gs-line)!important}
+/* Words follow the section, except on buttons and on the picture tiles, which keep their own colours. */
+main>section[data-gs-colour] :not(:is(.btn,.pill,.app-link,.upcoming-link,.upcoming-release,.nav-cta,.step>b,.page-buttons a,.feature,button,svg),:is(.btn,.pill,.app-link,.upcoming-link,.upcoming-release,.nav-cta,.page-buttons a,.feature,button,svg) *){color:var(--gs-text)!important}
+main>section[data-gs-colour] :is(h1,h2,h3,h4,h5,h6,h1 *,h2 *,h3 *,h4 *,strong,.tick,#_):not(.feature *){color:var(--gs-head)!important}
+main>section[data-gs-colour] :is(.eyebrow,.kicker,.chron-no,.eyebrow *,#_#_):not(.feature *){color:var(--gs-accent)!important}
+main>section[data-gs-colour] a:not(.btn,.pill,.app-link,.upcoming-link,.nav-cta,.page-buttons a,.feature):is(*,#_#_#_){color:var(--gs-link)!important}
+main>section[data-gs-colour] :is(.btn-outline,.btn-secondary,.page-buttons a.outline,#_#_#_#_){color:var(--gs-head)!important;background:transparent!important;border-color:var(--gs-head)!important}
+main>section[data-gs-colour] .gallery-item{color:#f6ead6!important}
+main>section[data-gs-picture]:not([data-gs-fade=faint]) :is(h1,h2,h3,p,.eyebrow):not(.feature *){text-shadow:0 0 10px var(--gs-glow),0 0 3px var(--gs-glow)}

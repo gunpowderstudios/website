@@ -71,6 +71,8 @@
   });
   document.addEventListener("keydown", function (event) {
     var img = event.target;
+    // A picture that is a link: its link has no box of its own, so the picture takes the keyboard for it.
+    if (event.key === "Enter" && img.matches && img.matches("a.gs-piclink > img")) { event.preventDefault(); img.parentNode.click(); return; }
     if ((event.key !== "Enter" && event.key !== " ") || !img.hasAttribute || !img.hasAttribute("data-zoom") || !allowed(img)) return;
     event.preventDefault();
     show(img);
@@ -78,6 +80,7 @@
 
   /* Marks the pictures that enlarge, so they show a magnifying glass and work from the keyboard. */
   function mark() {
+    Array.prototype.forEach.call(document.querySelectorAll("main a.gs-piclink > img"), function (img) { img.setAttribute("tabindex", "0"); });
     Array.prototype.forEach.call(document.querySelectorAll("main img"), function (img) {
       if (!allowed(img) || !bigEnough(img)) return;
       img.setAttribute("data-zoom", "");

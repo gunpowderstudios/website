@@ -97,7 +97,11 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
 #palette div{display:flex;gap:6px}
 #palette button{flex:1;padding:9px 4px;background:#eee5d5;color:#2c2317;cursor:grab;touch-action:none;user-select:none}
 #floatingTools .tool-pair{display:flex;align-items:center;gap:6px;white-space:nowrap}
-#floatingTools .tool-card[hidden]{display:none}
+#floatingTools .tool-card[hidden],#floatingTools .tool-frame[hidden],#floatingTools .tool-frame button[hidden]{display:none}
+.size-handle{position:absolute;z-index:101;transform:translate(-50%,-50%);background:#f89317;color:#21170a;border:2px solid #fff;border-radius:999px;box-shadow:0 2px 10px #0007;font:800 12px/1 system-ui,sans-serif;padding:8px 14px;min-height:30px;white-space:nowrap;touch-action:none;user-select:none}
+.size-handle[hidden]{display:none}
+#depthHandle{cursor:ns-resize}
+#widthHandle{cursor:ew-resize;font-size:17px;padding:6px 10px}
 #floatingTools #floatLink{max-width:210px}
 #floatingTools #floatUrl{width:250px;max-width:100%}
 #floatingTools .tool-link[hidden],#floatingTools #floatUrl[hidden]{display:none}
@@ -189,6 +193,8 @@ body.moving-tools iframe{pointer-events:none}
 
 <main>
  <div class="preview" id="previewShell"><iframe id="preview" title="Website page preview" sandbox="allow-same-origin"></iframe></div>
+ <button type="button" class="size-handle" id="depthHandle" title="Drag to make the frame deeper or shallower" aria-label="Drag to change the depth of the frame" hidden>⇕ Depth</button>
+ <button type="button" class="size-handle" id="widthHandle" title="Drag to make this side wider or narrower" aria-label="Drag to change the width of the frame" hidden>⇔</button>
  <div id="floatingTools" role="toolbar" aria-label="Edit selected page element">
   <button type="button" id="toolGrip" title="Drag to move this toolbar out of the way. Double-click to put it back." aria-label="Move this toolbar">⠿</button>
   <span class="tool-card tool-pair" hidden><span class="tool-label">🖼 Card picture</span><button data-float="cardLibrary" title="Choose a picture for behind this card">Library</button><button data-float="cardUpload" title="Upload a picture for behind this card">Upload</button><button data-float="cardReset" title="Go back to the first picture">Original</button></span>
@@ -202,7 +208,8 @@ body.moving-tools iframe{pointer-events:none}
   <div class="tool-image">
    <button data-float="upload" title="Upload a new picture from your computer">📷 Replace</button>
    <button data-float="library" title="Use a picture that is already on the website">🖼 Library</button>
-   <span class="tool-label">Width</span><input id="floatImageWidth" type="range" min="20" max="100" value="100" aria-label="Image width percentage">
+   <span class="tool-label">Picture size</span><input id="floatImageWidth" type="range" min="20" max="100" value="100" aria-label="Picture size percentage">
+   <span class="tool-frame tool-pair" hidden><span class="tool-label">Frame</span><button data-float="shallower" title="Make the frame less deep">Shallower</button><button data-float="deeper" title="Make the frame deeper">Deeper</button><button data-float="thinner" title="Make this side narrower">Narrower</button><button data-float="wider" title="Make this side wider">Wider</button></span>
    <button data-float="fit" title="Switch between showing the full picture and filling the frame">Fit / Fill</button>
    <button data-float="zoom" title="Whether visitors can click this picture to see it bigger">🔍 Enlarge: on</button>
    <span class="tool-pair"><span class="tool-label">Description</span><input id="imageAlt" type="text" aria-label="Image description (alt text)" placeholder="Describe what the picture shows"></span>
@@ -296,6 +303,7 @@ const IMAGE_LINK=/\.(png|jpe?g|webp|gif|avif)$/i;
 const STYLE_PROPS=["fontSize","maxWidth","textAlign","width","height","objectFit","marginTop","marginBottom","marginLeft","marginRight","display"];
 const $=id=>document.getElementById(id);
 const frame=$("preview");
+let resizing=null;         // a frame being dragged to a new size
 // Kept as references because this form moves into whichever section is open.
 const $_={fields:$("moduleFields"),kind:$("newModule"),link:$("moduleLink"),linkField:$("moduleLinkField")};
 
@@ -541,6 +549,7 @@ function bindPreview(d){
   });
  },true);
  d.addEventListener("scroll",positionToolbar,{passive:true});
+ d.addEventListener("load",positionToolbar,true);
 }
 
 /* ---------- Text editing (keeps bold, line breaks and other inline formatting) ---------- */
@@ -585,7 +594,7 @@ function finishEditing(){
 /* ---------- Selection and floating tools ---------- */
 function clearSelection(){
  views[selected]?.classList.remove("editor-picked");
- selected=-1;lastCheckpoint="";linkWords=null;clickedLink=null;showCard(null);
+ selected=-1;lastCheckpoint="";linkWords=null;clickedLink=null;showCard(null);positionHandles();
  $("floatingTools").classList.remove("visible","text-mode","image-mode","video-mode");
 }
 function select(id){
@@ -611,6 +620,7 @@ function select(id){
  bar.querySelector("[data-float=paste]").disabled=!clipboard;
  showLink();
  showCard(cardOf(el));
+ showFrame(el);
  positionToolbar();
 }
 // Pictures enlarge when clicked (see lightbox.js), except links and the slideshow.
@@ -620,14 +630,28 @@ function showZoom(el){
  button.textContent="🔍 Enlarge: "+(el.hasAttribute("data-no-zoom")?"off":"on");
 }
 function positionToolbar(){
+ positionHandles();
  const bar=$("floatingTools"),view=views[selected];
  if(!view||!bar.classList.contains("visible"))return;
+ bar.style.maxWidth="";
  if(barSpot)return placeBar(barSpot.x,barSpot.y);     // you moved it, so it stays where you put it
  const card=!editing&&frame.contentDocument.querySelector(".editor-card");   // keep clear of a card's picture
- const main=frame.closest("main"),er=(card||view).getBoundingClientRect(),fr=frame.getBoundingClientRect(),mr=main.getBoundingClientRect();
+ const shape=!card&&items[selected]?.tagName==="IMG"&&frameOf(items[selected]),gap=shape?24:9;   // room for the frame handles
+ const main=frame.closest("main"),er=(card||(shape&&inPreview(shape))||view).getBoundingClientRect(),fr=frame.getBoundingClientRect(),mr=main.getBoundingClientRect();
  const top=fr.top-mr.top+er.top,bottom=fr.top-mr.top+er.bottom;
- let y=top-bar.offsetHeight-9;                          // above the selection
- if(y<8)y=bottom+9;                                     // otherwise below it
+ let y=top-bar.offsetHeight-gap;                        // above the selection
+ if(y<8)y=bottom+gap;                                     // otherwise below it
+ // A picture too big to have the tools above or below it gets them alongside, so you can see it change.
+ if(shape&&(y<8||y+bar.offsetHeight>main.clientHeight-8)){
+  const left=fr.left-mr.left+er.left,right=fr.left-mr.left+er.right,spare=$("previewShell").offsetWidth-right;
+  const space=Math.max(spare,left)-34;
+  if(space>=300){
+   bar.style.maxWidth=Math.min(460,space)+"px";
+   bar.style.left=(spare>=left?right+26:left-26-bar.offsetWidth)+"px";
+   bar.style.top=Math.max(8,Math.min(top,main.clientHeight-bar.offsetHeight-8))+"px";
+   return;
+  }
+ }
  y=Math.max(8,Math.min(y,main.clientHeight-bar.offsetHeight-8));
  bar.style.left=Math.max(8,Math.min(fr.left-mr.left+er.left,$("previewShell").offsetWidth-bar.offsetWidth-8))+"px";
  bar.style.top=y+"px";
@@ -1574,6 +1598,156 @@ function pasteCopy(){
  finishCopy(el,anchor?"Pasted underneath. Drag it where you want it.":"Pasted into a new section below this one. Drag it where you want it.");
 }
 
+/* ---------- Picture frames: deeper, shallower, wider ---------- */
+// Boxes that only exist to hold a picture, so they are what changes size.
+const SHAPERS=FRAMES+",.game-media,.app-media,.upcoming-art,.gallery-item,.showcase-item,.image-slot,.hero-card";
+const SHAPE_CSS="main [data-gs-ratio]{aspect-ratio:var(--gs-ratio)!important;height:auto!important;min-height:0!important;max-height:none!important;justify-self:stretch;align-self:center;flex-shrink:0;overflow:hidden}main [data-gs-ratio=flex]{align-self:stretch;flex:0 0 auto!important}main img[data-gs-ratio]{display:block;width:100%}main [data-gs-ratio]>img,main [data-gs-ratio]>a>img,main [data-gs-ratio]>picture>img{width:100%!important;height:100%!important;min-height:0!important;max-height:none!important}@media(min-width:721px){main [data-gs-rows]{grid-auto-rows:minmax(var(--gs-row),auto)}}@media(min-width:901px){main [data-gs-split]{grid-template-columns:var(--gs-split)!important}main [data-gs-split]>*,main [data-gs-split] :is(.hero-art,.hero-image,.hero-visual){max-width:none}main [data-gs-split] img{max-height:none}}";
+const styleOf=el=>frame.contentWindow.getComputedStyle(el);
+const sizeOf=view=>({width:view.offsetWidth,height:view.offsetHeight});
+function frameOf(img){
+ if(img?.tagName!=="IMG"||!img.closest("main")||img.closest(".hero-slider")||!inPreview(img))return null;
+ let holder=img.parentElement;
+ if(holder.matches("a.gs-piclink,picture"))holder=holder.parentElement;
+ return holder.matches(SHAPERS)&&!holder.matches(".seal")&&holder.querySelectorAll("img").length===1?holder:img;
+}
+// The side-by-side columns this frame sits in, if it sits in any (computers only).
+function columnsOf(el){
+ if(!el||frame.contentWindow.innerWidth<=900||el.closest(".seal"))return null;   // the round logo has a set size
+ const section=sectionsOf(pageDoc).find(s=>s.contains(el));
+ for(let n=el;n&&n!==section&&n.parentElement!==section.parentElement;n=n.parentElement){
+  const box=n.parentElement,view=inPreview(box),mine=inPreview(n);
+  if(!view||!mine||box===section||!styleOf(view).display.includes("grid"))continue;
+  const widths=styleOf(view).gridTemplateColumns.split(" ").map(parseFloat);
+  const kids=[...view.children].filter(k=>k.getClientRects().length&&styleOf(k).position!=="absolute");
+  if(widths.length<2||widths.length>4||kids.length!==widths.length)continue;
+  const first=kids[0].getBoundingClientRect();
+  const inRow=kids.every((k,i)=>{const r=k.getBoundingClientRect();return r.top<first.bottom&&r.bottom>first.top&&(!i||r.left>kids[i-1].getBoundingClientRect().left)});
+  if(inRow&&kids.includes(mine))return{box,widths,index:kids.indexOf(mine)};
+ }
+ return null;
+}
+function showFrame(el){
+ const group=document.querySelector("#floatingTools .tool-frame"),shape=el.tagName==="IMG"?frameOf(el):null;
+ group.hidden=!shape;if(!shape)return;
+ const columns=columnsOf(shape);
+ for(const name of ["thinner","wider"])group.querySelector("[data-float="+name+"]").hidden=!columns;
+}
+function positionHandles(){
+ const depth=$("depthHandle"),width=$("widthHandle");
+ if(resizing)return placeHandles(resizing.shape,resizing.columns);
+ const shape=selected>=0&&!editing&&token&&!busy&&items[selected]?.tagName==="IMG"?frameOf(items[selected]):null;
+ if(!shape){depth.hidden=width.hidden=true;return}
+ placeHandles(shape,columnsOf(shape));
+}
+function placeHandles(shape,columns){
+ const depth=$("depthHandle"),width=$("widthHandle"),view=inPreview(shape),d=frame.contentDocument;
+ if(!view){depth.hidden=width.hidden=true;return}
+ const r=view.getBoundingClientRect(),fr=frame.getBoundingClientRect(),mr=frame.closest("main").getBoundingClientRect();
+ const top=d.querySelector("header")?.offsetHeight||0,bottom=frame.clientHeight;
+ const put=(button,x,y)=>{button.hidden=y<top||y>bottom;button.style.left=(fr.left-mr.left+x)+"px";button.style.top=(fr.top-mr.top+Math.min(y,bottom-18))+"px"};
+ put(depth,r.left+r.width/2,r.bottom);
+ if(!columns){width.hidden=true;return}
+ // the handle sits on the edge that faces the neighbouring column
+ const edge=columns.index<columns.widths.length-1?r.right:r.left,middle=(Math.max(r.top,top)+Math.min(r.bottom,bottom))/2;
+ put(width,edge,middle);
+ if(r.bottom<top+20||r.top>bottom-20)width.hidden=true;
+}
+// Both of these work on the saved page and on the preview alike.
+function setRatio(el,ratio,rows){
+ if(!el.hasAttribute("data-gs-ratio")){
+  // a box stacked in a column takes its width differently
+  const parent=(el.ownerDocument===pageDoc?inPreview(el):el)?.parentElement;
+  el.setAttribute("data-gs-ratio",parent&&styleOf(parent).display.includes("flex")?"flex":"");
+ }
+ el.style.setProperty("--gs-ratio",String(ratio));
+ if(rows){el.parentElement.setAttribute("data-gs-rows","");el.parentElement.style.setProperty("--gs-row",rows)}
+}
+function setSplit(box,value){box.setAttribute("data-gs-split","");box.style.setProperty("--gs-split",value)}
+const ratioFor=(wide,deep)=>Math.round(Math.max(.4,Math.min(5,wide/Math.max(1,deep)))*1000)/1000;
+// A grid with rows of one fixed height has to let its rows grow.
+function fixedRows(shape){
+ const view=inPreview(shape).parentElement,rows=styleOf(view).gridAutoRows;
+ return styleOf(view).display.includes("grid")&&/^[\d.]+px$/.test(rows)&&!shape.parentElement.hasAttribute("data-gs-rows")?rows:"";
+}
+function splitFor({widths,index},wanted){
+ const total=widths.reduce((a,b)=>a+b,0),least=total*(widths.length>2?.12:.2);
+ const mine=Math.max(least,Math.min(total-least*(widths.length-1),wanted)),scale=(total-mine)/(total-widths[index]);
+ return widths.map((w,i)=>"minmax(0,"+((i===index?mine:w*scale)/total*widths.length).toFixed(3)+"fr)").join(" ");
+}
+function resizeFrame(change){
+ const img=items[selected],shape=frameOf(img);if(!shape||busy||!token)return;
+ const view=inPreview(shape),box=sizeOf(view),fit=change.fit??styleOf(inPreview(img)).objectFit;
+ const rows=change.rows??(change.ratio?fixedRows(shape):""),columns=change.split?columnsOf(shape):null;
+ checkpoint();ensureStyles("gs-shape-styles",SHAPE_CSS);
+ if(change.ratio){
+  setRatio(shape,change.ratio(box),rows);
+  if(fit==="fill")img.style.objectFit="cover";     // never squash the picture
+ }
+ if(change.split&&columns){
+  // changing the width leaves a depth you have chosen as it was
+  if(shape.hasAttribute("data-gs-ratio"))setRatio(shape,change.keep??widenedRatio(view,inPreview(columns.box),change.split,box.height));
+  setSplit(columns.box,change.split);
+ }
+ render(true);refresh();
+ message("Frame size changed. Press ↺ to go back to how it was. Save to publish.","ok");
+}
+function widenedRatio(view,columns,split,depth){
+ setSplit(columns,split);return ratioFor(view.offsetWidth,depth);
+}
+function stepFrame(action){
+ const shape=frameOf(items[selected]);if(!shape)return;
+ const box=sizeOf(inPreview(shape));
+ if(action==="deeper"||action==="shallower")return resizeFrame({ratio:()=>ratioFor(box.width,box.height*(action==="deeper"?1.12:1/1.12))});
+ const columns=columnsOf(shape);if(!columns)return;
+ resizeFrame({split:splitFor(columns,columns.widths[columns.index]*(action==="wider"?1.12:1/1.12))});
+}
+function resetPicture(){
+ const img=items[selected],shape=frameOf(img);
+ checkpoint();lastCheckpoint="";
+ if(shape){
+  const row=shape.parentElement;
+  shape.removeAttribute("data-gs-ratio");shape.style.removeProperty("--gs-ratio");
+  if(!row.querySelector(":scope>[data-gs-ratio]")){row.removeAttribute("data-gs-rows");row.style.removeProperty("--gs-row")}
+  for(let n=shape.parentElement;n&&n.tagName!=="MAIN";n=n.parentElement)if(n.hasAttribute("data-gs-split")){n.removeAttribute("data-gs-split");n.style.removeProperty("--gs-split");if(!n.getAttribute("style"))n.removeAttribute("style");break}
+ }
+ for(const p of STYLE_PROPS)img.style[p]="";
+ for(const x of [img,shape,shape?.parentElement])if(x&&!x.getAttribute("style"))x.removeAttribute("style");
+ render(true);refresh();message("Picture is back to its usual size.","ok");
+}
+function startResize(event,kind){
+ const img=items[selected],shape=frameOf(img);if(!shape||busy)return;
+ event.preventDefault();
+ const handle=event.currentTarget,view=inPreview(shape),box=sizeOf(view),columns=columnsOf(shape);
+ const d=frame.contentDocument;
+ if(!d.getElementById("gs-shape-styles")){const style=d.createElement("style");style.id="gs-shape-styles";style.textContent=SHAPE_CSS;d.head.append(style)}
+ resizing={kind,shape,columns,box,x:event.clientX,y:event.clientY,rows:fixedRows(shape),fit:styleOf(inPreview(img)).objectFit,shaped:shape.hasAttribute("data-gs-ratio"),keep:null,value:null};
+ handle.setPointerCapture(event.pointerId);
+ $("floatingTools").style.visibility="hidden";
+ const move=e=>{
+  const dx=e.clientX-resizing.x,dy=e.clientY-resizing.y;
+  if(Math.abs(kind==="depth"?dy:dx)<3&&resizing.value===null)return;
+  if(kind==="depth"){
+   resizing.value=ratioFor(box.width,box.height+dy);setRatio(view,resizing.value,resizing.rows);
+   if(resizing.fit==="fill")inPreview(img).style.objectFit="cover";
+  }else{
+   // a column in the middle of the page grows both ways, the others toward their neighbour
+   const grow=columns.index<columns.widths.length-1?dx:-dx;
+   resizing.value=splitFor(columns,columns.widths[columns.index]+grow);setSplit(inPreview(columns.box),resizing.value);
+   if(resizing.shaped)setRatio(view,resizing.keep=widenedRatio(view,inPreview(columns.box),resizing.value,box.height));
+  }
+  placeHandles(shape,columns);
+ };
+ const done=e=>{
+  const{rows,fit,keep}=resizing;
+  for(const [name,fn] of [["pointermove",move],["pointerup",done],["pointercancel",done]])handle.removeEventListener(name,fn);
+  const{value}=resizing;resizing=null;$("floatingTools").style.visibility="";
+  if(value===null)return positionToolbar();
+  if(e.type==="pointercancel")return render(true);
+  resizeFrame(kind==="depth"?{ratio:()=>value,rows,fit}:{split:value,keep});
+ };
+ for(const [name,fn] of [["pointermove",move],["pointerup",done],["pointercancel",done]])handle.addEventListener(name,fn);
+}
+
 /* ---------- Cards with a picture behind their words ---------- */
 const CSS_URL=/url\(["']?(.*?)["']?\)/;
 const cardPicture=card=>(card.style.backgroundImage.match(CSS_URL)||[])[1]||"";
@@ -2239,6 +2413,8 @@ $("floatingTools").addEventListener("click",event=>{
  if(action==="paste")return pasteCopy();
  if(action==="upload")return $("imageFile").click();
  if(action==="library")return openLibrary();
+ if(["deeper","shallower","wider","thinner"].includes(action))return stepFrame(action);
+ if(action==="reset"&&items[selected].tagName==="IMG")return resetPicture();
  if(action.startsWith("card")){
   const card=cardOf(items[selected]);if(!card)return;
   finishEditing();
@@ -2279,6 +2455,9 @@ $("floatingTools").addEventListener("click",event=>{
  }
 });
 window.addEventListener("resize",positionToolbar);
+new ResizeObserver(()=>positionToolbar()).observe(frame);
+$("depthHandle").onpointerdown=e=>startResize(e,"depth");
+$("widthHandle").onpointerdown=e=>startResize(e,"width");
 window.addEventListener("beforeunload",e=>{commitText();if(isDirty()){e.preventDefault();e.returnValue=""}});
 
 $("headerRemember").checked=!!savedToken();

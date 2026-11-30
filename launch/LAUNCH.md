@@ -4,16 +4,16 @@ Nothing here happens without Tim's explicit permission. The WordPress site stays
 
 ## Before launch day
 - [x] Coming Soon pictures copied into this repository
-- [ ] Check no packaging, listing or distributor document points to the old product safety page address
-- [ ] Check story and miniature wording against the WordPress export, and add the pictures
-- [ ] Save any pictures you still need from the WordPress Media Library
+- [x] Check no packaging, listing or distributor document points to the old product safety page address
+- [x] Check story and miniature wording against the WordPress export, and add the pictures
+- [x] Save any pictures you still need from the WordPress Media Library
 - [ ] Optional: check the Google Search Console top pages against the redirects
 - [x] Move DNS into Tim's own Cloudflare account and check website and email still work
-- [ ] Keep a WordPress backup
+- [x] Keep a WordPress backup (Dom)
 
 ## Launch day, in this order
-1. `python3 launch/prepare_launch.py --go`, check, publish.
-2. GitHub > Settings > Pages: set the custom domain `www.gunpowderstudios.co.uk`.
+1. Done 30 Nov 2026: `python3 launch/prepare_launch.py --go`, checked, published.
+2. Done 30 Nov 2026: GitHub > Settings > Pages custom domain `www.gunpowderstudios.co.uk`.
 3. Cloudflare: point the apex and `www` records to GitHub Pages, DNS only (grey).
    Do not touch any email record (MX, SPF, DKIM, DMARC).
 4. When GitHub shows the certificate is ready, turn on Enforce HTTPS.

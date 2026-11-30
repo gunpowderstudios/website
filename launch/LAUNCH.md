@@ -3,7 +3,7 @@
 Nothing here happens without Tim's explicit permission. The WordPress site stays live until then.
 
 ## Before launch day
-- [ ] Coming Soon pictures copied into this repository (they still load from WordPress)
+- [x] Coming Soon pictures copied into this repository
 - [ ] Check no packaging, listing or distributor document points to the old product safety page address
 - [ ] Check story and miniature wording against the WordPress export, and add the pictures
 - [ ] Save any pictures you still need from the WordPress Media Library

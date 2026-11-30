@@ -1,4 +1,6 @@
-/* Amazon storefront country routing; existing button styling stays unchanged. */
+/* Amazon country routing; existing button styling stays unchanged.
+   Shop links go to the visitor's Amazon shop. Links to a single UK product (amazon.co.uk/dp/...)
+   stay on that product for UK visitors and go to the local Gunpowder shop elsewhere. */
 (function () {
   "use strict";
   var stores = {
@@ -48,8 +50,10 @@
   ]
 };
   var ukStore = stores.GB[0];
+  var ukProduct = "https://www.amazon.co.uk/dp/";
   var links = Array.prototype.slice.call(document.querySelectorAll('a[href]')).filter(function (link) {
-    return link.getAttribute('href').indexOf(ukStore) === 0;
+    var href = link.getAttribute('href');
+    return href.indexOf(ukStore) === 0 || href.indexOf(ukProduct) === 0;
   });
   if (!links.length) return;
   fetch("/cdn-cgi/trace", { credentials: "omit" })
@@ -62,7 +66,8 @@
       if (!match || !stores[match[1]]) return;
       var store = stores[match[1]];
       links.forEach(function (link) {
-        link.href = store[0];
+        var keepProduct = match[1] === "GB" && link.getAttribute('href').indexOf(ukProduct) === 0;
+        if (!keepProduct) link.href = store[0];
         /* Keep page's design and label, but add country when label already names Amazon. */
         if (/Amazon/i.test(link.textContent)) {
           var text = link.textContent;

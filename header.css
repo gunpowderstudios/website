@@ -19,6 +19,9 @@
  header .wrap.nav>nav.open{max-width:none;max-height:calc(100vh - 80px)}
 }
 
+/* Desktop: a long country name ("Shop on Amazon Netherlands") goes onto two lines inside the same button. */
+@media (min-width:1101px){header .wrap.nav>nav>a:is(.nav-cta,.pill,.shop):is(*,#_){white-space:normal;line-height:1.15;padding:4px 10px;text-align:center}}
+
 /* The same cream band as the home page, on every page. */
 html body>header{--ink:#171511;--muted:#756b5b;--line:rgba(23,21,17,.16);background:rgba(248,241,228,.95);color:#171511;border-bottom:1px solid rgba(23,21,17,.11)}
 html body>header .brand,html body>header .nav button,html body>header nav>a:not(.nav-cta,.pill,.shop){color:#171511}

@@ -1546,12 +1546,16 @@ const slugify=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"
 async function pictureExists(path){
  try{await github(path);return true}catch(e){if(e.status===404)return false;throw e}
 }
+// Pictures are shrunk before they go to GitHub. 1600px on the longest side stays sharp
+// on large screens, and this quality keeps fine detail while making much smaller files.
+const PICTURE_SIDE=1600,PICTURE_QUALITY=.87;
 async function encodeImage(file){
- const bitmap=await createImageBitmap(file),scale=Math.min(1,2000/Math.max(bitmap.width,bitmap.height));
+ const bitmap=await createImageBitmap(file),scale=Math.min(1,PICTURE_SIDE/Math.max(bitmap.width,bitmap.height));
  const canvas=document.createElement("canvas");
  canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
- canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
- const encode=type=>new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("Image conversion failed")),type,.88));
+ const context=canvas.getContext("2d");context.imageSmoothingQuality="high";
+ context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+ const encode=type=>new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("Image conversion failed")),type,PICTURE_QUALITY));
  let blob=await encode("image/webp");
  // Some browsers cannot create WebP and silently return PNG instead.
  if(blob.type!=="image/webp"&&file.type==="image/jpeg")blob=await encode("image/jpeg");

@@ -158,6 +158,22 @@ body.moving-tools iframe{pointer-events:none}
 #libraryGrid button.rename{right:auto;left:10px;color:#241e17}
 #libraryGrid button.rename:hover{background:#231a15;color:#fff5e6;border-color:#231a15;box-shadow:none}
 #libraryGrid button.remove:hover{background:#a62b22;color:#fff;border-color:#a62b22;box-shadow:none}
+/* Renaming several pictures at once */
+#renameBar{display:none;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;padding:12px 16px;border-top:1px solid #dbceb2;background:#f6ecdb}
+#renameCount{flex:1;font-size:.85rem;font-weight:800}
+#library.renaming-many #renameBar{display:flex}
+#library.renaming-many #libraryUpload,#library.renaming-many #libraryRename{display:none}
+#library.renaming-many #libraryGrid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+#library.renaming-many #libraryNote{padding-bottom:9px;border-bottom:1px solid #dbceb2}
+#libraryGrid li[hidden]{display:none}
+#libraryGrid li.nametile{display:flex;flex-direction:column;gap:6px;padding:6px;background:#fff;border:1px solid #dbceb2;border-radius:10px}
+#libraryGrid li.nametile.changed{border-color:#f89317;box-shadow:0 0 0 2px #f89317}
+#libraryGrid li.nametile.bad{border-color:#a62b22;box-shadow:0 0 0 3px #a62b22}
+.namebox{display:flex;align-items:center;gap:4px;font-size:.72rem;color:#66594b}
+#libraryGrid .namebox input{flex:1;min-width:0;width:100%;padding:6px 7px;font-size:.78rem}
+.becomes{margin:0;min-height:2.7em;font-size:.7rem;line-height:1.35;overflow-wrap:anywhere;color:#66594b}
+.changed .becomes{color:#9a4b0a;font-weight:700}
+.bad .becomes{color:#a12b20;font-weight:800}
 @media(max-width:850px){.top-controls{width:100%}#floatingTools{gap:3px;padding:5px}#floatingTools button{padding:5px 7px}}
 </style>
 </head>
@@ -311,12 +327,18 @@ body.moving-tools iframe{pointer-events:none}
  <div class="library-head">
   <h2 id="libraryTitle">Picture library</h2>
   <input id="librarySearch" type="text" aria-label="Search pictures by name" placeholder="Search by name, e.g. cheese">
+  <button id="libraryRename" class="secondary" type="button" title="Type new names for lots of pictures, then save them all together">✎ Rename several</button>
   <button id="libraryUpload" type="button" title="Add pictures from your computer to the library">⬆ Upload pictures</button>
   <button id="libraryClose" class="secondary" type="button">Close</button>
   <input id="libraryFiles" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif" multiple hidden>
  </div>
  <p id="libraryNote" role="status"></p>
  <ul id="libraryGrid"></ul>
+ <div id="renameBar">
+  <span id="renameCount" role="status"></span>
+  <button id="renameCancel" class="secondary" type="button">Cancel</button>
+  <button id="renameSave" type="button" disabled>Save names to GitHub</button>
+ </div>
 </dialog>
 
 <script src="../dev-tools.js"></script>
@@ -1609,12 +1631,14 @@ function filterLibrary(){
   li.hidden=!words.every(w=>li.dataset.name.includes(w));
   if(!li.hidden)shown++;
  }
+ if(renameMode){if(!busy)libraryMessage(!$("libraryGrid").children.length?"There are no uploaded pictures to rename yet.":!shown?"No picture names match your search.":"Type new names under the pictures, then press Save names. Only pictures added in the editor can be renamed.");return}
  if($("libraryGrid").children.length&&!busy)libraryMessage(!shown?"No picture names match your search.":libraryTarget.section?"Click a picture to put it behind this section. Nothing changes on the website until you save.":libraryTarget.element?"Click a picture to use it. Nothing changes on the website until you save.":"These are the website's pictures. To put one on a page, click a picture on the page, then press Library.");
 }
 async function openLibrary(section=null,card=null){
  if(!pageDoc||!token)return;
  const element=!section&&!card&&items[selected]?.tagName==="IMG"?items[selected]:null;
  libraryTarget={id:selected,element,section,card,page:loaded};
+ showRenameMode(false);
  $("librarySearch").value="";$("libraryGrid").replaceChildren();
  $("library").showModal();
  await fillLibrary();
@@ -1627,7 +1651,7 @@ async function fillLibrary(){
   if(libraryTarget!==target||!$("library").open)return;
   const shown=target.element?target.element.getAttribute("src"):target.card?(target.card.hasAttribute("data-gs-cardpic")?cardPicture(target.card):(frame.contentWindow.getComputedStyle(inPreview(target.card)).backgroundImage.match(CSS_URL)||[])[1]):"";
   const current=shown&&new URL(shown,pageBase(loaded.path)).pathname;
-  $("libraryGrid").replaceChildren(...paths.map(path=>{
+  $("libraryGrid").replaceChildren(...paths.filter(path=>!renameMode||path.startsWith("images/uploads/")).map(path=>{
    const li=document.createElement("li"),button=document.createElement("button"),img=document.createElement("img"),name=document.createElement("span");
    const file=path.split("/").pop(),upload=uploads.find(u=>u.path===path),address=new URL(path,siteRoot());
    li.dataset.name=file.toLowerCase();button.type="button";button.dataset.path=path;
@@ -1635,6 +1659,7 @@ async function fillLibrary(){
    // A picture saved in the last few minutes may not be on the preview website yet.
    img.onerror=()=>{img.onerror=null;img.src="https://raw.githubusercontent.com/"+OWNER+"/"+REPO+"/"+BRANCH+"/"+path};
    img.src=upload?upload.url:address.href;
+   if(renameMode)return nameTile(li,img,path);
    name.textContent=file;
    if(address.pathname===current){button.classList.add("in-use");name.append(" ",Object.assign(document.createElement("em"),{textContent:"· Current"}))}
    if(upload&&!upload.uploaded)name.append(" ",Object.assign(document.createElement("em"),{textContent:"· Not saved yet"}));
@@ -1649,6 +1674,7 @@ async function fillLibrary(){
    return li;
   }));
   filterLibrary();
+  if(renameMode)showDrafts();
  }catch(error){libraryMessage("Could not load the pictures. "+explain(error),"error")}
 }
 // Pictures added here go straight to GitHub, so they are there for any page.
@@ -1742,6 +1768,154 @@ function repointOpenPage(swap){
  if(clipboard)clipboard.html=swap(clipboard.html);
 }
 let renaming=false;
+/* ---------- Renaming several pictures at once ---------- */
+let renameMode=false;
+const drafts=new Map();   // picture -> the new name typed for it, kept until saved or cancelled
+const endingOf=path=>path.split(".").pop();
+const baseOf=path=>path.split("/").pop().slice(0,-endingOf(path).length-1);
+const draftName=text=>slugify(text.trim().replace(/\.(png|jpe?g|webp|gif|avif)$/i,"")).slice(0,60).replace(/-+$/,"");
+function showRenameMode(on){
+ renameMode=on;$("library").classList.toggle("renaming-many",on);
+ $("libraryRename").textContent="✎ Rename several"+(drafts.size?" ("+drafts.size+" typed)":"");
+}
+async function setRenameMode(on){
+ showRenameMode(on);$("libraryGrid").replaceChildren();await fillLibrary();
+}
+// What the typed names would do. "taken" holds every file name already in use.
+function renamePlan(taken){
+ const changes=[],problems=new Map(),claimed=new Map();
+ for(const [from,typed] of drafts){
+  const name=draftName(typed),to="images/uploads/"+name+"."+endingOf(from);
+  if(!name){problems.set(from,"Needs some letters or numbers");continue}
+  if(to===from)continue;
+  changes.push({from,to});
+  if(taken.has(to))problems.set(from,"A picture already has this name");
+  if(claimed.has(to))for(const x of [from,claimed.get(to)])problems.set(x,"Two pictures have been given this name");
+  else claimed.set(to,from);
+ }
+ return{changes,problems};
+}
+function nameTile(li,img,path){
+ li.className="nametile";li.dataset.path=path;
+ const box=document.createElement("label"),input=document.createElement("input"),ending=document.createElement("span"),note=document.createElement("p");
+ box.className="namebox";input.type="text";input.spellcheck=false;input.autocomplete="off";
+ input.value=drafts.has(path)?drafts.get(path):baseOf(path);
+ input.setAttribute("aria-label","New name for "+path.split("/").pop());
+ ending.textContent="."+endingOf(path);note.className="becomes";
+ input.onfocus=()=>input.select();
+ input.oninput=()=>{if(input.value===baseOf(path))drafts.delete(path);else drafts.set(path,input.value);showDrafts()};
+ // Enter jumps to the next picture's name.
+ input.onkeydown=e=>{
+  if(e.key!=="Enter")return;e.preventDefault();
+  const boxes=[...$("libraryGrid").querySelectorAll("li:not([hidden]) input")];boxes[boxes.indexOf(input)+1]?.focus();
+ };
+ box.append(input,ending);li.append(img,box,note);
+ return li;
+}
+function showDrafts(){
+ const taken=new Set([...[...$("libraryGrid").children].map(li=>li.dataset.path),...uploads.map(u=>u.path)]);
+ const{changes,problems}=renamePlan(taken);
+ for(const li of $("libraryGrid").children){
+  const path=li.dataset.path,change=changes.find(c=>c.from===path),problem=problems.get(path);
+  li.classList.toggle("changed",!!change&&!problem);li.classList.toggle("bad",!!problem);
+  li.querySelector(".becomes").textContent=problem||(change?"Was "+path.split("/").pop()+" → "+change.to.split("/").pop():"");
+  li.querySelector("input").disabled=busy;
+ }
+ const n=changes.length;
+ $("renameCount").textContent=problems.size?"Fix the names marked in red.":n?(n===1?"1 name changed":n+" names changed"):"No names changed yet.";
+ $("renameSave").disabled=busy||!n||problems.size>0;
+ $("renameCancel").disabled=busy;
+}
+// GitHub's lower-level requests, which let many files change in one single save.
+async function githubData(path,method="GET",body=null){
+ const response=await fetch("https://api.github.com/repos/"+OWNER+"/"+REPO+"/git/"+path,{method,cache:"no-store",body:body?JSON.stringify(body):undefined,
+  headers:{"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28",...(body?{"Content-Type":"application/json"}:{})}});
+ let json={};try{json=await response.json()}catch{}
+ if(!response.ok){const error=Error((json.message||"GitHub request failed")+" ("+response.status+")");error.status=response.status;throw error}
+ return json;
+}
+const blobData=async sha=>(await githubData("blobs/"+sha)).content.replace(/\s/g,"");
+// The reference GitHub will give a file holding this text.
+async function blobSha(text){
+ const body=new TextEncoder().encode(text),head=new TextEncoder().encode("blob "+body.length+"\0"),all=new Uint8Array(head.length+body.length);
+ all.set(head);all.set(body,head.length);
+ return[...new Uint8Array(await crypto.subtle.digest("SHA-1",all))].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+// Renames every changed picture and updates the pages that use them, all in one save:
+// either everything changes or nothing does.
+async function saveNames(){
+ if(busy||!token||!pageDoc||!drafts.size)return;
+ finishEditing();clearSelection();
+ busy=renaming=true;refresh();showDrafts();
+ let result="",type="",done=false;
+ try{
+  libraryMessage("Checking where these pictures are used…");
+  const unsaved=new Set(uploads.filter(u=>!u.uploaded).map(u=>u.path));   // only in this browser so far
+  const head=(await githubData("ref/heads/"+BRANCH)).object.sha,base=(await githubData("commits/"+head)).tree.sha;
+  const listing=await githubData("trees/"+base+"?recursive=1");
+  if(listing.truncated)throw Error("GitHub did not send the full list of files.");
+  const shas=new Map(listing.tree.filter(f=>f.type==="blob").map(f=>[f.path,f.sha]));
+  const{changes,problems}=renamePlan(new Set([...shas.keys(),...unsaved]));
+  if(problems.size){const[from,why]=[...problems][0];throw Error(from.split("/").pop()+": "+why.toLowerCase()+".")}
+  if(!changes.length)throw Error("No names have changed.");
+  const lost=changes.find(c=>!unsaved.has(c.from)&&!shas.has(c.from));
+  if(lost)throw Error(lost.from.split("/").pop()+" is no longer on the website. Press Cancel and start again.");
+  const moves=new Map(changes.map(c=>[c.from,c.to])),published=changes.filter(c=>!unsaved.has(c.from));
+  const mention=new RegExp("(?:"+changes.map(c=>c.from.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")(?![\\w-])","g");
+  const swap=text=>text.replace(mention,old=>moves.get(old));
+  const found=[];
+  if(published.length)await Promise.all([...shas.keys()].filter(f=>/\.(html|css|js|json|xml)$/i.test(f)&&f!=="editor/index.html").map(async file=>{
+   const text=fromBase64(await blobData(shas.get(file))),next=swap(text);
+   if(next!==text)found.push({file,text,next,sha:shas.get(file)});
+  }));
+  const names=found.map(x=>pageName(x.file)).sort(),short=p=>p.split("/").pop();
+  const list=changes.slice(0,15).map(c=>short(c.from)+"  →  "+short(c.to)).join("\n")+(changes.length>15?"\n…and "+(changes.length-15)+" more":"");
+  const count=changes.length===1?"1 picture":changes.length+" pictures";
+  if(!confirm("Rename "+count+"?\n\n"+list+(names.length?"\n\nThese use them, and will be updated and saved straight away: "+names.join(", ")+".":""))){
+   result="Nothing was renamed. Your typed names are still here.";
+  }else{
+   libraryMessage("Renaming "+count+"…");
+   // Show them from this browser until the website has published the new names.
+   const copies=await Promise.all(published.filter(c=>!uploads.some(u=>u.path===c.from)).map(async c=>{
+    const bytes=Uint8Array.from(atob(await blobData(shas.get(c.from))),x=>x.charCodeAt(0));
+    const blob=new Blob([bytes],{type:"image/"+(endingOf(c.to)==="jpg"?"jpeg":endingOf(c.to))});
+    return{path:c.to,blob,url:URL.createObjectURL(blob),uploaded:true};
+   }));
+   if(published.length){
+    const entry=(path,rest)=>({path,mode:"100644",type:"blob",...rest});
+    const tree=await githubData("trees","POST",{base_tree:base,tree:[
+     ...published.flatMap(c=>[entry(c.to,{sha:shas.get(c.from)}),entry(c.from,{sha:null})]),
+     ...found.map(x=>entry(x.file,{content:x.next}))]});
+    const commit=await githubData("commits","POST",{message:"Rename "+(published.length===1?"1 website image":published.length+" website images")+"\n\n"+published.map(c=>short(c.from)+" -> "+short(c.to)).join("\n"),tree:tree.sha,parents:[head]});
+    try{await githubData("refs/heads/"+BRANCH,"PATCH",{sha:commit.sha,force:false})}
+    catch(error){
+     // The reply can be lost after the change was made, so look before reporting a failure.
+     const now=await githubData("ref/heads/"+BRANCH).catch(()=>null);
+     if(now?.object.sha!==commit.sha)throw error.status===422?Error("Something else was saved to the website while this was running. Press Save names again."):error;
+    }
+   }
+   for(const page of found){
+    const open=page.file===loaded.path&&page.sha===loaded.sha;
+    if(page.file.endsWith(".html"))rememberSave(open?loaded:{path:page.file,raw:page.text},page.next);
+    // The open page now matches GitHub again, apart from any changes not saved yet.
+    if(open){loaded.sha=await blobSha(page.next);loaded.savedHTML=swap(loaded.savedHTML)}
+   }
+   for(const u of uploads)if(moves.has(u.path))u.path=moves.get(u.path);
+   uploads.push(...copies);
+   repointOpenPage(swap);
+   for(const c of changes)deleted.add(c.from);
+   for(const c of changes)deleted.delete(c.to);
+   drafts.clear();done=true;
+   result=count+" renamed."+(names.length?" Updated: "+names.join(", ")+".":"")+(changes.some(c=>unsaved.has(c.from))?" Press Save to GitHub to publish pictures you have not saved yet.":isDirty()?" This page still has other changes to save.":"");
+  }
+ }catch(error){type="error";result="Nothing was renamed. "+explain(error)}
+ busy=renaming=false;
+ if(done){render(true);fillSeo()}
+ refresh();
+ if($("library").open){if(done)await setRenameMode(false);else showDrafts()}
+ libraryMessage(result,type);
+ message(result,type||"ok");
+}
 // Gives an uploaded picture a new file name and updates every page that uses it. The old copy is
 // removed last, so if anything stops partway no page is left without its picture.
 async function renamePicture(path){
@@ -2810,6 +2984,12 @@ $("backdropFile").onchange=async e=>{const file=e.target.files[0];e.target.value
 $("libraryUpload").onclick=()=>$("libraryFiles").click();
 $("libraryFiles").onchange=async e=>{const files=[...e.target.files];e.target.value="";await uploadToLibrary(files)};
 $("libraryClose").onclick=()=>$("library").close();
+$("libraryRename").onclick=()=>{if(!busy)setRenameMode(true)};
+$("renameCancel").onclick=()=>{
+ if(busy||(drafts.size&&!confirm("Throw away the new names you typed?")))return;
+ drafts.clear();setRenameMode(false);
+};
+$("renameSave").onclick=saveNames;
 $("librarySearch").oninput=filterLibrary;
 $("libraryGrid").onclick=e=>{
  const rename=e.target.closest("button[data-rename]");if(rename)return renamePicture(rename.dataset.rename);
@@ -2875,7 +3055,7 @@ window.addEventListener("resize",positionToolbar);
 new ResizeObserver(()=>positionToolbar()).observe(frame);
 $("depthHandle").onpointerdown=e=>startResize(e,"depth");
 $("widthHandle").onpointerdown=e=>startResize(e,"width");
-window.addEventListener("beforeunload",e=>{commitText();if(renaming||isDirty()){e.preventDefault();e.returnValue=""}});
+window.addEventListener("beforeunload",e=>{commitText();if(renaming||drafts.size||isDirty()){e.preventDefault();e.returnValue=""}});
 
 $("headerRemember").checked=!!savedToken();
 // The Edit link on each page opens the editor on that page.

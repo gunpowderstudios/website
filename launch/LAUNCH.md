@@ -8,7 +8,7 @@ Nothing here happens without Tim's explicit permission. The WordPress site stays
 - [ ] Check story and miniature wording against the WordPress export, and add the pictures
 - [ ] Save any pictures you still need from the WordPress Media Library
 - [ ] Optional: check the Google Search Console top pages against the redirects
-- [ ] Move DNS into Tim's own Cloudflare account and check website and email still work
+- [x] Move DNS into Tim's own Cloudflare account and check website and email still work
 - [ ] Keep a WordPress backup
 
 ## Launch day, in this order

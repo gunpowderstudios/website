@@ -1,8 +1,8 @@
-/* Development only: version number and Edit link, top right of every page.
-   Before launch, delete this file and the <script ... dev-tools.js> line on each page, or move the link. */
+/* Development only: version number, top right of every page. The editor is at editor/.
+   Before launch, delete this file and the <script ... dev-tools.js> line on each page. */
 (function () {
   "use strict";
-  var VERSION = "v3.44"; /* change this one line to bump the version */
+  var VERSION = "v3.45"; /* change this one line to bump the version */
   window.SITE_VERSION = VERSION;
 
   /* The editor only needs the number, which it shows in its own header. */
@@ -18,11 +18,7 @@
   bar.style.cssText = "display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:4px 12px;background:#000;color:#d8cbb7;font:700 12px/1.4 system-ui,sans-serif";
   var version = document.createElement("span");
   version.textContent = VERSION;
-  var edit = document.createElement("a");
-  edit.href = root + "editor/?page=" + encodeURIComponent(page);
-  edit.textContent = "✎ Edit";
-  edit.style.cssText = "color:#21170a;background:#f89317;border-radius:999px;padding:3px 12px;text-decoration:none;white-space:nowrap";
-  bar.append(version, edit);
+  bar.append(version);
   document.body.prepend(bar);
 
   /* After a save in the editor, this browser shows the saved page straight away,

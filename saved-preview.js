@@ -85,7 +85,7 @@
     var check = function () {
       if (saved.done) { say("live", LIVE); return; }
       if (Date.now() - saved.time > WAIT) { say("late", "Not published yet. Refresh in a few minutes."); return; }
-      say("wait", "Showing your latest save. GitHub is still publishing it for everyone else…");
+      say("wait", "Showing your latest save. It is still being published for everyone else…");
       setTimeout(function () {
         published().then(function (live) {
           if (live >= mark(saved.html)) { saved.done = true; forget(); }

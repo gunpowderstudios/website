@@ -1,6 +1,6 @@
 /* ChatGPT Ads measurement (the OpenAI pixel).
    Nothing is loaded from OpenAI, and no advertising cookie is set, until a visitor presses Accept.
-   It then counts page views, and clicks on Amazon and Etsy links (custom events named amazon and etsy).
+   It then counts only clicks on Amazon and Etsy links (custom events named amazon and etsy).
    The Pixel ID and event names must match OpenAI Ads Manager. */
 (function () {
   "use strict";
@@ -26,7 +26,6 @@
     })(window, document, "script", "https://bzrcdn.openai.com/sdk/oaiq.min.js");
     window.oaiq("consent", true);
     window.oaiq("init", { pixelId: PIXEL });
-    window.oaiq("measure", "page_viewed", { type: "contents" });
   }
 
   function stop() {
@@ -62,13 +61,13 @@
     box.innerHTML = '<style>' +
       '#gsCookies{position:fixed;left:16px;right:16px;bottom:16px;z-index:900;max-width:760px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:16px 20px;background:#fff8e8;color:#171511;border:1px solid #cbbca7;border-radius:18px;box-shadow:0 14px 44px rgba(0,0,0,.35);font:500 15px/1.45 "Figtree",system-ui,sans-serif;text-align:left}' +
       '#gsCookies p{flex:1 1 320px;margin:0;color:#171511;font:inherit}' +
-      '#gsCookies a{display:inline;color:#8c1f19;font:inherit;text-decoration:underline}' +
+      '#gsCookies a{display:inline;white-space:nowrap;color:#8c1f19;font:inherit;text-decoration:underline}' +
       '#gsCookies div{display:flex;gap:10px;flex:1 0 240px}' +
       '#gsCookies button{flex:1;min-height:46px;margin:0;padding:8px 18px;border:2px solid #171511;border-radius:999px;background:#171511;color:#fff8e8;font:700 15px/1.2 "Figtree",system-ui,sans-serif;cursor:pointer}' +
       '#gsCookies button:focus-visible{outline:3px solid #f89317;outline-offset:2px}' +
       '@media(max-width:600px){#gsCookies{left:8px;right:8px;bottom:8px;padding:12px 14px;font-size:14px}#gsCookies p{flex-basis:100%}}' +
       '@media print{#gsCookies{display:none}}</style>' +
-      '<p><strong>Advertising cookies.</strong> With your OK, OpenAI (ChatGPT Ads) uses cookies to show us whether our adverts bring visits and clicks to Amazon or Etsy. <a href="' + root + 'privacy-policy/">Privacy &amp; cookies</a></p>' +
+      '<p><strong>Cookies.</strong> With your permission, we use advertising cookies to count clicks on our Amazon and Etsy links, including clicks that follow one of our adverts. These clicks are the only activity we measure. <a href="' + root + 'privacy-policy/">Who receives this data</a></p>' +
       '<div><button type="button" data-choice="declined">Decline</button><button type="button" data-choice="accepted">Accept</button></div>';
     box.addEventListener("click", function (event) {
       var button = event.target.closest("button[data-choice]");

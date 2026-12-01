@@ -23,6 +23,7 @@ NAMES = {
     "/cheese/": "Who Stole My Cheese?",
     "/contact-us/": "Contact Us",
     "/kastles-card-game/": "Kastles Card Game",
+    "/privacy-policy/": "Privacy and Cookies",
     "/rabbito/": "Rabbito",
     "/shop/": "Shop",
     "/wholesale-board-games/": "Wholesale",
@@ -56,9 +57,8 @@ PAGES = {
     "the-second-chronicle-the-darkness": "/7moons/#storytokens",
     "the-third-chronicle-might-of-the-shadow-army": "/7moons/#storytokens",
     "the-fourth-chronicle-a-cure-for-the-king": "/7moons/#storytokens",
-    # retired pages
-    "privacy-policy": "/",
-    "cookies-policy": "/",
+    # retired pages (privacy-policy is a real page again)
+    "cookies-policy": "/privacy-policy/",
     "gunpowder-studios-ltd-board-games-product-safety-compliance": "/contact-us/",
     # the Wasted Wizard blog
     "the-wasted-wizard": "/",

@@ -39,7 +39,7 @@ to set up in Cloudflare.
 | `/basket/`, `/my-account/` | `/shop/` |
 | `/category/7-moons-story-tokens/` | `/7moons/#storytokens` |
 | `/storytokens/` and the four `/the-...-chronicle-.../` pages | `/7moons/#storytokens` |
-| `/privacy-policy/`, `/cookies-policy/` | `/` (retired: Tim's decision, 28 Nov 2026) |
+| `/cookies-policy/` | `/privacy-policy/` (new privacy page added 1 Dec 2026 with the ChatGPT Ads tracking) |
 | `/gunpowder-studios-ltd-board-games-product-safety-compliance/` | `/contact-us/` (retired: Tim's decision, 28 Nov 2026) |
 
 Any other old address shows the "page not found" page.

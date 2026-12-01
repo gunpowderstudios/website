@@ -4,11 +4,36 @@
    The Pixel ID and event names must match OpenAI Ads Manager. */
 (function () {
   "use strict";
-  var PIXEL = "2ZneURtH5HQWS33J4RGaoX", KEY = "gs-ad-consent";
+  var PIXEL = "2ZneURtH5HQWS33J4RGaoX", KEY = "gs-ad-consent", WHEN = "gs-ad-consent-date";
+  var LIFE = 183 * 24 * 60 * 60 * 1000; /* ask again after six months */
   var root = new URL(".", document.currentScript.src).pathname;
 
-  function choice() { try { return localStorage.getItem(KEY) || window.gsAdChoice; } catch (e) { return window.gsAdChoice; } }
-  function remember(value) { window.gsAdChoice = value; try { localStorage.setItem(KEY, value); } catch (e) {} }
+  function choice() {
+    try {
+      var value = localStorage.getItem(KEY);
+      if (!value) return window.gsAdChoice;
+      var when = Number(localStorage.getItem(WHEN));
+      if (!when) localStorage.setItem(WHEN, Date.now());
+      else if (Date.now() - when > LIFE) {
+        localStorage.removeItem(KEY);
+        localStorage.removeItem(WHEN);
+        clearCookies();
+        return window.gsAdChoice = undefined;
+      }
+      return value;
+    } catch (e) { return window.gsAdChoice; }
+  }
+  function remember(value) {
+    window.gsAdChoice = value;
+    try { localStorage.setItem(WHEN, Date.now()); localStorage.setItem(KEY, value); } catch (e) {}
+  }
+  function clearCookies() {
+    ["__oppref", "__obref"].forEach(function (name) {
+      ["", "; domain=" + location.hostname, "; domain=." + location.hostname.replace(/^www\./, "")].forEach(function (domain) {
+        document.cookie = name + "=; Max-Age=0; path=/" + domain;
+      });
+    });
+  }
 
   function start() {
     if (window.gsAdsStarted) return;
@@ -31,11 +56,7 @@
   function stop() {
     if (!window.gsAdsStarted) return;
     window.oaiq("consent", false);
-    ["__oppref", "__obref"].forEach(function (name) {
-      ["", "; domain=" + location.hostname, "; domain=." + location.hostname.replace(/^www\./, "")].forEach(function (domain) {
-        document.cookie = name + "=; Max-Age=0; path=/" + domain;
-      });
-    });
+    clearCookies();
     location.reload(); /* so nothing from OpenAI is left running */
   }
 

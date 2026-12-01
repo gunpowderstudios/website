@@ -30,7 +30,6 @@ input[type=text],input[type=password],textarea,select{border:1px solid #cbbca7;b
 body.locked .top-controls,body.locked main,body.locked #seoPanel{display:none!important}
 body.locked #loginPanel{display:flex;flex-direction:column;align-items:stretch;gap:12px;width:min(460px,calc(100% - 32px));margin:48px auto 0;padding:24px;border:1px solid #dbceb2;border-radius:16px;box-shadow:0 14px 40px #0002}
 body.locked #loginPanel #headerToken{width:100%}
-body.locked #loginPanel .note{flex-basis:auto}
 body.locked #editorNotice{order:1;width:min(460px,calc(100% - 32px));margin:12px auto;background:none;text-align:center}
 .locked-only{display:none}
 body.locked .locked-only{display:block;color:#5c4f3f;font-weight:700;font-size:.85rem;text-align:center}
@@ -229,7 +228,6 @@ body.moving-tools iframe{pointer-events:none}
  <label><input id="headerRemember" type="checkbox"> Remember token on this browser</label>
  <button id="headerLogin">Connect</button>
  <a class="locked-only" id="loginBack" href="../">← Back to the website</a>
- <p class="note">Use a short-lived, fine-grained token limited to the <strong>website</strong> repository with <strong>Contents: Read and write</strong>. A remembered token is stored unencrypted in this browser, where other pages on the same web address could read it. Never use this on a shared computer. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create limited token</a>.</p>
 </div>
 
 <div id="seoPanel" class="panel">

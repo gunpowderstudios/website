@@ -1,6 +1,12 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
+<script>/* old shop and blog addresses not listed in launch/redirects.py */(function(){var p=location.pathname.toLowerCase(),to="";
+if(/^\/(product|brand|product-category)(\/|$)/.test(p)){var map=[[/stl|digital|figure|miniature|minis/,"/bodfigures/"],[/legends|relics/,"/bag-of-dungeon-legends/"],[/book-of-dungeon|libro/,"/book-of-dungeon/"],[/bag-of-dungeon-2|cursed-forest/,"/bag-of-dungeon-2/"],[/bag-of-dungeon/,"/bag-of-dungeon/"],[/7-?moons/,"/7moons/"],[/rabbito/,"/rabbito/"],[/cheese/,"/cheese/"],[/kastles/,"/kastles-card-game/"],[/wholesale/,"/wholesale-board-games/"]];to="/shop/";for(var i=0;i<map.length;i++)if(map[i][0].test(p)){to=map[i][1];break}}
+else if(/^\/(basket|cart|checkout|my-account)(\/|$)/.test(p))to="/shop/";
+else if(/^\/category\/7-moons/.test(p))to="/7moons/#storytokens";
+else if(/^\/(the-wasted-wizard|category|tag|author)(\/|$)/.test(p))to="/";
+if(to)location.replace(to)})();</script>
 <script>/* this page can appear at any address, so links are worked out from the site's home */document.write('<base href="'+(location.pathname.indexOf("/website/")===0?"/website/":"/")+'404/">')</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">

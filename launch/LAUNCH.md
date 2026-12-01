@@ -19,7 +19,7 @@ Nothing here happens without Tim's explicit permission. The WordPress site stays
 4. When GitHub shows the certificate is ready, turn on Enforce HTTPS.
 5. Turn the Cloudflare proxy on (orange). Needed for Amazon country detection and redirects.
    SSL mode: Full or Full (strict), never Flexible.
-6. Add the redirects below. Test every shop button, email, and the old addresses.
+6. Forward the old addresses (below). Test every shop button, email, and the old addresses.
 7. Submit `https://www.gunpowderstudios.co.uk/sitemap.xml` in Google Search Console.
 
 ## Old addresses
@@ -27,7 +27,9 @@ Same address on the new site: `/`, `/bag-of-dungeon/`, `/book-of-dungeon/`, `/ba
 `/bag-of-dungeon-legends/`, `/bodfigures/`, `/7moons/`,
 `/kastles-card-game/`, `/rabbito/`, `/cheese/`, `/coming-soon/`, `/apoc/`, `/about-us/`, `/contact-us/`, `/shop/`, `/wholesale-board-games/`, `/apps/`.
 
-Everything else is being retired. Add these as 301 redirects in Cloudflare:
+Everything else is retired. Old addresses are forwarded by small pages in this repository
+(list and script: `launch/redirects.py`; `404.html` catches other old shop addresses). Nothing
+to set up in Cloudflare.
 
 | Old address | Redirect to |
 |---|---|

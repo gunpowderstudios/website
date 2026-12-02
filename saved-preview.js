@@ -8,6 +8,23 @@
   if (!page || page.slice(-1) === "/") page += "index.html";
   var KEY = "gs-saved:" + page, WAIT = 15 * 60 * 1000;
 
+  /* An "Edit this page" bar for the owner only. The editor leaves a note in this browser when it is
+     connected; a visitor's browser has no such note, so nobody else ever sees it. */
+  try {
+    var pages = JSON.parse(localStorage.getItem("gs-editor") || "[]");
+    if (pages.indexOf(page) > -1 && !/\/editor\//.test(location.pathname)) {
+      var bar = document.createElement("div");
+      bar.setAttribute("style", "background:#17100d;text-align:right;padding:5px 18px;font:700 13px/1.2 system-ui,sans-serif");
+      var edit = document.createElement("a");
+      edit.href = root + "editor/?page=" + encodeURIComponent(page);
+      edit.textContent = "\u270E Edit this page";
+      edit.setAttribute("style", "color:#fff;text-decoration:none;background:#2563eb;border-radius:999px;padding:4px 12px;display:inline-block");
+      bar.appendChild(edit);
+      var place = function () { var top = window.pageYOffset; document.documentElement.style.overflowAnchor = "none"; document.body.insertBefore(bar, document.body.firstChild); if (!top) { window.scrollTo({ top: 0, behavior: "instant" }); setTimeout(function () { if (window.pageYOffset === bar.offsetHeight) window.scrollTo({ top: 0, behavior: "instant" }); }, 50); } };
+      if (document.body) place(); else document.addEventListener("DOMContentLoaded", place);
+    }
+  } catch (e) {}
+
   /* The editor numbers every save. Comparing numbers still works when Cloudflare alters the page. */
   function mark(html) {
     var found = /<meta name="gs-saved" content="(\d+)"/.exec(html);

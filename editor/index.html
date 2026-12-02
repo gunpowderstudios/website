@@ -191,6 +191,7 @@ body.moving-tools iframe{pointer-events:none}
   <select id="headerPage" aria-label="Choose page">
    <option value="index.html">Homepage</option>
    <option value="book-of-dungeon/index.html">Book of Dungeon</option>
+   <option value="book-of-dungeon-how-to-play/index.html">Book of Dungeon: How to play</option>
    <option value="kastles-card-game/index.html">Kastles</option>
    <option value="bag-of-dungeon/index.html">Bag of Dungeon</option>
    <option value="bag-of-dungeon-2/index.html">Bag of Dungeon 2</option>
@@ -2854,6 +2855,8 @@ async function connect(supplied){
  try{
   if($("headerRemember").checked)localStorage.setItem(TOKEN_KEY,token);else localStorage.removeItem(TOKEN_KEY);
  }catch{}
+ // Lets the website show an "Edit this page" bar in this browser only.
+ try{localStorage.setItem("gs-editor",JSON.stringify([...$("headerPage").options].map(o=>o.value)))}catch{}
  $("headerToken").value="";$("loginPanel").classList.remove("open");refresh();
  if(isDirty())return message("Reconnected. Your unsaved edits are still here.","ok");
  try{await load($("headerPage").value)}catch(error){message("Connected, but the page could not load: "+explain(error),"error")}
@@ -2861,7 +2864,7 @@ async function connect(supplied){
 function disconnect(){
  finishEditing();
  if(isDirty()&&!confirm("Discard unsaved edits and disconnect?"))return;
- try{localStorage.removeItem(TOKEN_KEY)}catch{}
+ try{localStorage.removeItem(TOKEN_KEY);localStorage.removeItem("gs-editor")}catch{}
  if(loaded)$("headerPage").value=loaded.path;
  token="";unlocked=false;pageDoc=null;loaded=null;items=[];undoStack=[];redoStack=[];dropSection();
  clearSelection();views=[];uploads.forEach(u=>URL.revokeObjectURL(u.url));uploads=[];

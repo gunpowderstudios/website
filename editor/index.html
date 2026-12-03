@@ -2584,7 +2584,9 @@ function dropTarget(x,y,moving,kind){
  if(sideways)return sideways;
  const columns=(modulesOf(here.section)||[]).map(c=>({...c,r:seen(c.box)})).filter(c=>c.r&&c.r.height&&!(moving&&moving.contains(c.box)));
  if(!columns.length)return between(here,y>(here.r.top+here.r.bottom)/2);
- const away=r=>Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom));
+ // Columns side by side: the one you are over is the one whose strip of the page you are in, however short its contents are.
+ const apart=columns.length>1&&new Set(columns.map(c=>Math.round(c.r.left))).size>1;
+ const away=r=>apart?Math.max(r.left-x,0,x-r.right):Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom));
  const column=columns.sort((a,b)=>away(a.r)-away(b.r))[0];
  const parts=column.modules.map(el=>({el,r:seen(el)})).filter(m=>m.r&&m.r.height&&m.el!==moving);
  const next=parts.find(m=>y<(m.r.top+m.r.bottom)/2),last=parts[parts.length-1];

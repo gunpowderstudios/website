@@ -39,7 +39,7 @@ html body>header nav>a:not(.nav-cta,.pill,.shop):hover{color:#a62820}
 @media print{.crumbs{display:none!important}}
 @media (max-width:480px){.crumbs{font-size:.84rem}.crumbs ol{column-gap:.35rem}.crumbs li{gap:.35rem}.crumbs a,.crumbs [aria-current]{min-height:40px}}
 
-/* "Sale now" badge on the Amazon and Etsy buttons. To end the sale, delete this block. */
+/* "Sale on" badge on the Amazon and Etsy buttons. To end the sale, delete this block. */
 header nav>a:is(.nav-cta,.pill,.shop){position:relative}
-header nav>a:is(.nav-cta,.pill,.shop)::after{content:"Sale now";position:absolute;top:-10px;right:-6px;background:#ffd21f;color:#171511;font:800 11px/1 Figtree,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:4px 7px;border-radius:99px;box-shadow:0 2px 6px rgba(0,0,0,.3);transform:rotate(4deg);pointer-events:none}
+header nav>a:is(.nav-cta,.pill,.shop)::after{content:"Sale on";position:absolute;top:-10px;right:-6px;background:#ffd21f;color:#171511;font:800 11px/1 Figtree,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:4px 7px;border-radius:99px;box-shadow:0 2px 6px rgba(0,0,0,.3);transform:rotate(4deg);pointer-events:none}
 @media(max-width:1100px){header nav>a:is(.nav-cta,.pill,.shop)::after{top:-7px;right:-3px;font-size:10px;padding:3px 6px}}

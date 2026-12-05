@@ -262,6 +262,7 @@ body.moving-tools iframe{pointer-events:none}
    <span class="tool-label">Picture size</span><input id="floatImageWidth" type="range" min="20" max="100" value="100" aria-label="Picture size percentage">
    <span class="tool-frame tool-pair" hidden><span class="tool-label">Frame</span><button data-float="shallower" title="Make the frame less deep">Shallower</button><button data-float="deeper" title="Make the frame deeper">Deeper</button><button data-float="thinner" title="Make this side narrower">Narrower</button><button data-float="wider" title="Make this side wider">Wider</button></span>
    <button data-float="fit" title="Switch between showing the full picture and filling the frame">Fit / Fill</button>
+   <button data-float="caption" title="Add a caption under this picture, or edit the one it has">💬 Add caption</button>
    <button data-float="zoom" title="Whether visitors can click this picture to see it bigger">🔍 Enlarge: on</button>
    <span class="tool-pair"><span class="tool-label">Description</span><input id="imageAlt" type="text" aria-label="Image description (alt text)" placeholder="Describe what the picture shows"></span>
   </div>
@@ -683,6 +684,7 @@ function select(id){
   $("floatImageWidth").value=Math.max(20,Math.min(100,parseFloat(el.style.width)||100));
   $("imageAlt").value=el.getAttribute("alt")||"";
   showZoom(el);
+  showCaption(el);
  }else{
   $("floatHeading").hidden=!/^(H[1-4]|P)$/.test(el.tagName);
   $("floatHeading").value=el.tagName;
@@ -695,6 +697,47 @@ function select(id){
  showFrame(el);
  positionToolbar();
 }
+/* ---------- Captions: a plain line of words under a picture ---------- */
+const CAPTION_CSS="main .gs-column>p.gs-caption{margin:-.65rem 0 0;max-width:none;text-align:center;font-size:.98rem;line-height:1.4;color:inherit}";
+function captionOf(img){
+ const next=movableUnit(img)?.nextElementSibling;
+ return next?.matches("p.gs-caption,p.bod-caption")?next:null;
+}
+function showCaption(el){
+ const button=document.querySelector('[data-float="caption"]');
+ button.hidden=!movableUnit(el);
+ button.textContent="💬 "+(captionOf(el)?"Edit":"Add")+" caption";
+}
+// Selects the caption and puts the cursor in it, once the preview shows it.
+function typeCaption(el){
+ const id=items.indexOf(el);if(id<0)return;
+ select(id);startEditing(id);
+ const view=views[id];if(view)frame.contentWindow.getSelection().selectAllChildren(view);
+}
+function addCaption(){
+ if(busy||!pageDoc||!token||selected<0)return;
+ finishEditing();
+ const img=items[selected],unit=movableUnit(img);if(!unit)return;
+ const old=captionOf(img);
+ if(old){clearSelection();return typeCaption(old)}
+ const section=sectionsOf(pageDoc).find(s=>s.contains(unit));
+ clearSelection();checkpoint();lastCheckpoint="";
+ ensureModuleStyles();ensureStyles("gs-caption-styles",CAPTION_CSS);
+ // The picture and its caption share a column, so they stay one above the other.
+ const parent=unit.parentElement;
+ if((modulesOf(section)||[]).some(c=>c.box===unit))stackFor(unit);
+ else if(shelfOf(unit))parent.classList.add("gs-column");
+ else if(!parent.matches(".gs-column")){
+  const stack=pageDoc.createElement("div");stack.className="gs-column"+(skin(unit).matches(".gs-module,.gs-gap")?" gs-module":"");
+  unit.before(stack);stack.append(unit);
+ }
+ const caption=pageDoc.createElement("p");caption.className="gs-module gs-caption";caption.textContent="Write your caption here.";
+ unit.after(caption);
+ finishCopy(caption,"Caption added. Type your words, then press Done and Save to GitHub.");
+ const drawn=frame.onload;
+ frame.onload=event=>{drawn.call(frame,event);typeCaption(caption)};
+}
+
 // Pictures enlarge when clicked (see lightbox.js), except links and the slideshow.
 function showZoom(el){
  const button=document.querySelector('[data-float="zoom"]');
@@ -3029,6 +3072,7 @@ $("floatingTools").addEventListener("click",event=>{
  if(action==="paste")return pasteCopy();
  if(action==="upload")return $("imageFile").click();
  if(action==="library")return openLibrary();
+ if(action==="caption")return addCaption();
  if(["deeper","shallower","wider","thinner"].includes(action))return stepFrame(action);
  if(action==="reset"&&items[selected].tagName==="IMG")return resetPicture();
  if(action.startsWith("card")){

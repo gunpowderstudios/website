@@ -111,16 +111,26 @@ nav a.nav-cta, nav.links a.pill.amazon, nav.links a.pill.etsy, nav.links a.shop.
 /* Light Christmas snow. To remove it, delete this block (the canvas above and this script). */
 (function(){
   if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  var c=document.getElementById('snow'),x=c.getContext('2d'),w,h,f=[],n=0,dpr=Math.min(window.devicePixelRatio||1,2);
-  function size(){w=innerWidth;h=innerHeight;c.width=w*dpr;c.height=h*dpr;x.setTransform(dpr,0,0,dpr,0,0);n=Math.round(Math.min(70,Math.max(25,w/22)));while(f.length<n)f.push(make(true));f.length=n}
-  function make(any){return{x:Math.random()*w,y:any?Math.random()*h:-8,r:1+Math.random()*2.2,v:.35+Math.random()*.7,p:Math.random()*6.28,s:.004+Math.random()*.01,d:12+Math.random()*22}}
+  var c=document.getElementById('snow'),x=c.getContext('2d'),w,h,f=[],n=0,raf,t=0,dpr=Math.min(window.devicePixelRatio||1,2);
+  function make(any){var z=Math.random();            /* z: 0 = far away and small, 1 = close and larger */
+    return{x:Math.random()*w,y:any?Math.random()*h:-10,z:z,r:.8+z*2.4,v:.3+z*.9,p:Math.random()*100,q:.01+Math.random()*.02,a:.2+Math.random()*.25}}
+  function size(){w=innerWidth;h=innerHeight;c.width=w*dpr;c.height=h*dpr;x.setTransform(dpr,0,0,dpr,0,0);n=Math.round(Math.min(80,Math.max(30,w/18)));while(f.length<n)f.push(make(true));f.length=n}
   function tick(){
-    x.clearRect(0,0,w,h);x.fillStyle='rgba(255,255,255,.8)';
-    for(var i=0;i<f.length;i++){var a=f[i];a.y+=a.v;a.p+=a.s*8;var px=a.x+Math.sin(a.p)*a.d;
-      x.globalAlpha=Math.min(1,.35+a.r/3);x.beginPath();x.arc(px,a.y,a.r,0,6.283);x.fill();
-      if(a.y>h+8)f[i]=make(false)}
+    t+=1;
+    /* One slow breeze for everything, which gently changes strength and direction. */
+    var wind=Math.sin(t*.0017)*.35+Math.sin(t*.0061+1.7)*.18;
+    x.clearRect(0,0,w,h);
+    for(var i=0;i<f.length;i++){var a=f[i];
+      a.p+=a.q;
+      a.y+=a.v;
+      a.x+=wind*(.4+a.z)+Math.sin(a.p)*.12*a.z+a.a*.0;          /* the breeze plus a tiny flutter */
+      if(a.x<-10)a.x=w+10;else if(a.x>w+10)a.x=-10;
+      x.globalAlpha=.35+a.z*.5;x.fillStyle='#fff';
+      if(a.r>2.2){x.shadowColor='rgba(255,255,255,.7)';x.shadowBlur=3}else x.shadowBlur=0;
+      x.beginPath();x.arc(a.x,a.y,a.r,0,6.283);x.fill();
+      if(a.y>h+10)f[i]=make(false)}
     raf=requestAnimationFrame(tick)}
-  var raf;size();addEventListener('resize',size);
+  size();addEventListener('resize',size);
   document.addEventListener('visibilitychange',function(){cancelAnimationFrame(raf);if(!document.hidden)tick()});
   tick();
 })();

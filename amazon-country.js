@@ -9,7 +9,7 @@
     "UK"
   ],
   "US": [
-    "https://www.amazon.com/stores/page/ECFF5B0C-1025-4601-9706-82C53FD9DE30",
+    "https://www.amazon.com/stores/page/3AF05BAF-9B9F-4949-A9C3-55C721A30733",
     "USA"
   ],
   "CA": [

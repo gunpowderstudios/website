@@ -92,7 +92,8 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
 #floatingTools button:hover{background:#7e4b22}
 #floatingTools button.strong{background:#bf4b21}
 #floatingTools select,#floatingTools input[type=text]{padding:4px 6px;background:#fffaf1;color:#231a15;border:0}
-#floatingTools input[type=range]{width:94px;accent-color:#f89317}
+#floatingTools input[type=range]{width:94px;accent-color:#f89317;flex-shrink:0}
+#pictureSizeValue{display:inline-block;width:4ch;flex:0 0 4ch;text-align:right;font-variant-numeric:tabular-nums}
 #floatingTools svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 #floatingTools .sep{height:25px;width:1px;background:#715d4b;margin:0 3px}
 #floatingTools .tool-video,#floatingTools .tool-image,#floatingTools .tool-text{display:none;align-items:center;gap:4px;flex-wrap:wrap}
@@ -745,6 +746,8 @@ function showZoom(el){
  button.textContent="🔍 Enlarge: "+(el.hasAttribute("data-no-zoom")?"off":"on");
 }
 function positionToolbar(){
+ // The range is measured against its screen position: never move it mid-drag.
+ if(pictureSizePointer!==null)return;
  positionHandles();placeSectionBar();
  const bar=$("floatingTools"),view=views[selected];
  if(!view||!bar.classList.contains("visible"))return;
@@ -774,6 +777,7 @@ function positionToolbar(){
 
 /* ---------- Layout changes ---------- */
 let barSpot=null,barGrab=null;
+let pictureSizePointer=null;
 function placeBar(x,y){
  const bar=$("floatingTools"),main=frame.closest("main");
  bar.style.left=Math.max(4,Math.min(x,main.clientWidth-bar.offsetWidth-4))+"px";
@@ -786,8 +790,10 @@ function setStyles(styles,key=""){
   Object.assign(el.style,styles);
   if(!el.getAttribute("style"))el.removeAttribute("style");
  }
- refresh();positionToolbar();
- message("Layout updated in the preview. Check Mobile view too, then save.","ok");
+ if(pictureSizePointer===null){
+  message("Layout updated in the preview. Check Mobile view too, then save.","ok");
+  refresh();positionToolbar();
+ }
 }
 function align(side){
  if(!isText(items[selected]))setStyles({display:"block",marginLeft:side==="left"?"0":"auto",marginRight:side==="right"?"0":"auto"});
@@ -2233,7 +2239,7 @@ function pasteCopy(){
 // A hero picture may grow beyond its original column; reallocate space instead of
 // scaling over the text or neighbouring slide. On phones the picture stays within the wrap.
 const HERO_SIZE_CSS=`main .hero-grid[data-gs-hero-size] .hero-image-card img{max-height:var(--gs-hero-height)}
-@media(min-width:901px){main .hero-grid[data-gs-hero-size]{grid-template-columns:minmax(0,var(--gs-hero-text)) minmax(320px,var(--gs-hero-picture));gap:clamp(1.25rem,4vw,4rem)}main .hero-grid[data-gs-hero-size]>div{min-width:0;overflow-wrap:anywhere}}
+@media(min-width:901px){main .hero-grid[data-gs-hero-size]{grid-template-columns:minmax(0,var(--gs-hero-text)) minmax(320px,var(--gs-hero-picture))}main .hero-grid[data-gs-hero-size]>div{min-width:0;overflow-wrap:anywhere}}
 @media(max-width:900px){main .hero-grid[data-gs-hero-size] .hero-image-card{max-width:min(100%,var(--gs-hero-mobile))}}`;
 const heroGrid=img=>img?.tagName==="IMG"&&img.closest(".hero-image-card")?img.closest(".hero-slider .hero-grid"):null;
 function showPictureSize(img){
@@ -2257,11 +2263,14 @@ function setHeroSize(value){
  checkpoint("hero-size-"+selected);
  if(size>100){
   ensureStyles("gs-hero-size-styles",HERO_SIZE_CSS);
-  const d=view.ownerDocument;
-  if(!d.getElementById("gs-hero-size-styles"))d.head.append(pageDoc.getElementById("gs-hero-size-styles").cloneNode(true));
+  // Upgrade the editor-owned sizing stylesheet on pages saved with the previous control.
+  const style=pageDoc.getElementById("gs-hero-size-styles"),d=view.ownerDocument;
+  if(style.textContent!==HERO_SIZE_CSS+"\n")style.textContent=HERO_SIZE_CSS+"\n";
+  const previewStyle=d.getElementById("gs-hero-size-styles");
+  if(!previewStyle)d.head.append(style.cloneNode(true));
+  else if(previewStyle.textContent!==style.textContent)previewStyle.textContent=style.textContent;
  }
  for(const el of [img,view]){
-  clearHeroSize(el);
   if(size>100){
    const grid=heroGrid(el),factor=size/100;
    grid.dataset.gsHeroSize=String(size);
@@ -2269,11 +2278,14 @@ function setHeroSize(value){
    grid.style.setProperty("--gs-hero-picture",(.88*factor).toFixed(3)+"fr");
    grid.style.setProperty("--gs-hero-height",Math.round(540*factor)+"px");
    grid.style.setProperty("--gs-hero-mobile",Math.round(620*factor)+"px");
-  }
+  }else clearHeroSize(el);
   Object.assign(el.style,{width:Math.min(size,100)+"%",height:"auto",maxWidth:"100%"});
  }
- showPictureSize(img);refresh();positionToolbar();
- message("Hero image size changed. Check Mobile view too, then save.","ok");
+ $("pictureSizeValue").textContent=size+"%";
+ if(pictureSizePointer===null){
+  message("Hero image size changed. Check Mobile view too, then save.","ok");
+  refresh();positionToolbar();
+ }
 }
 
 /* ---------- Picture frames: deeper, shallower, wider ---------- */
@@ -3051,13 +3063,32 @@ $("floatUrl").onchange=()=>{
 };
 $("floatDone").onclick=()=>{finishEditing();clearSelection()};
 $("floatHeading").onchange=()=>{finishEditing();changeTag($("floatHeading").value)};
+// Let the native range control manage its own pointer. Keep the toolbar fixed
+// until the final input event has been delivered, even if the pointer leaves it.
+function finishPictureSize(pointerId=pictureSizePointer){
+ if(pictureSizePointer===null||pointerId!==pictureSizePointer)return;
+ requestAnimationFrame(()=>{
+  if(pictureSizePointer!==pointerId)return;
+  pictureSizePointer=null;lastCheckpoint="";
+  message(heroGrid(items[selected])?"Hero image size changed. Check Mobile view too, then save.":"Layout updated in the preview. Check Mobile view too, then save.","ok");
+  refresh();positionToolbar();
+ });
+}
+$("floatImageWidth").addEventListener("pointerdown",e=>{
+ if(!e.isPrimary||e.button!==0||selected<0||busy)return;
+ pictureSizePointer=e.pointerId;lastCheckpoint="";
+});
+window.addEventListener("pointerup",e=>finishPictureSize(e.pointerId),true);
+window.addEventListener("pointercancel",e=>finishPictureSize(e.pointerId),true);
+$("floatImageWidth").addEventListener("lostpointercapture",e=>finishPictureSize(e.pointerId));
+window.addEventListener("blur",()=>finishPictureSize());
 $("floatImageWidth").oninput=()=>{
  const value=$("floatImageWidth").value;
  if(heroGrid(items[selected]))return setHeroSize(value);
  $("pictureSizeValue").textContent=value+"%";
  setStyles({width:value+"%",height:"auto",maxWidth:"100%"},"width-"+selected);
 };
-$("floatImageWidth").onchange=()=>{lastCheckpoint=""};
+$("floatImageWidth").onchange=()=>{if(pictureSizePointer===null)lastCheckpoint=""};
 $("imageAlt").oninput=()=>{
  if(selected<0)return;
  checkpoint("alt-"+selected);

@@ -92,8 +92,7 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
 #floatingTools button:hover{background:#7e4b22}
 #floatingTools button.strong{background:#bf4b21}
 #floatingTools select,#floatingTools input[type=text]{padding:4px 6px;background:#fffaf1;color:#231a15;border:0}
-#floatingTools input[type=range]{width:94px;accent-color:#f89317;flex-shrink:0}
-#pictureSizeValue{display:inline-block;width:4ch;flex:0 0 4ch;text-align:right;font-variant-numeric:tabular-nums}
+#floatingTools input[type=range]{width:94px;accent-color:#f89317}
 #floatingTools svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 #floatingTools .sep{height:25px;width:1px;background:#715d4b;margin:0 3px}
 #floatingTools .tool-video,#floatingTools .tool-image,#floatingTools .tool-text{display:none;align-items:center;gap:4px;flex-wrap:wrap}
@@ -260,7 +259,7 @@ body.moving-tools iframe{pointer-events:none}
   <div class="tool-image">
    <button data-float="upload" title="Upload a new picture from your computer">📷 Replace</button>
    <button data-float="library" title="Use a picture that is already on the website">🖼 Library</button>
-   <span class="tool-label" id="pictureSizeLabel">Picture size</span><input id="floatImageWidth" type="range" min="20" max="100" value="100" aria-label="Picture size percentage"><output id="pictureSizeValue" for="floatImageWidth">100%</output>
+   <span class="tool-label">Picture size</span><input id="floatImageWidth" type="range" min="20" max="100" value="100" aria-label="Picture size percentage">
    <span class="tool-frame tool-pair" hidden><span class="tool-label">Frame</span><button data-float="shallower" title="Make the frame less deep">Shallower</button><button data-float="deeper" title="Make the frame deeper">Deeper</button><button data-float="thinner" title="Make this side narrower">Narrower</button><button data-float="wider" title="Make this side wider">Wider</button></span>
    <button data-float="fit" title="Switch between showing the full picture and filling the frame">Fit / Fill</button>
    <button data-float="caption" title="Add a caption under this picture, or edit the one it has">💬 Add caption</button>
@@ -682,7 +681,7 @@ function select(id){
   const video=youtube(el.querySelector("iframe")?.getAttribute("src"));
   $("videoUrl").value=video?watchLink(video):"";
  }else if(isImage){
-  showPictureSize(el);
+  $("floatImageWidth").value=Math.max(20,Math.min(100,parseFloat(el.style.width)||100));
   $("imageAlt").value=el.getAttribute("alt")||"";
   showZoom(el);
   showCaption(el);
@@ -746,8 +745,6 @@ function showZoom(el){
  button.textContent="🔍 Enlarge: "+(el.hasAttribute("data-no-zoom")?"off":"on");
 }
 function positionToolbar(){
- // The range is measured against its screen position: never move it mid-drag.
- if(pictureSizePointer!==null)return;
  positionHandles();placeSectionBar();
  const bar=$("floatingTools"),view=views[selected];
  if(!view||!bar.classList.contains("visible"))return;
@@ -777,7 +774,6 @@ function positionToolbar(){
 
 /* ---------- Layout changes ---------- */
 let barSpot=null,barGrab=null;
-let pictureSizePointer=null;
 function placeBar(x,y){
  const bar=$("floatingTools"),main=frame.closest("main");
  bar.style.left=Math.max(4,Math.min(x,main.clientWidth-bar.offsetWidth-4))+"px";
@@ -790,10 +786,8 @@ function setStyles(styles,key=""){
   Object.assign(el.style,styles);
   if(!el.getAttribute("style"))el.removeAttribute("style");
  }
- if(pictureSizePointer===null){
-  message("Layout updated in the preview. Check Mobile view too, then save.","ok");
-  refresh();positionToolbar();
- }
+ refresh();positionToolbar();
+ message("Layout updated in the preview. Check Mobile view too, then save.","ok");
 }
 function align(side){
  if(!isText(items[selected]))setStyles({display:"block",marginLeft:side==="left"?"0":"auto",marginRight:side==="right"?"0":"auto"});
@@ -1394,7 +1388,7 @@ function moduleName(el){
 }
 function moduleList(columns){
  const holder=document.createElement("div");holder.className="modules";
- if(!columns){const note=document.createElement("p");note.textContent="The slideshow has no separate modules. Click a picture on the page to replace it or change its size.";holder.append(note);return holder}
+ if(!columns){const note=document.createElement("p");note.textContent="The slideshow has no separate modules. Click a picture on the page to replace it.";holder.append(note);return holder}
  const gallery=openSection?.querySelector(".gs-photos");
  const fields=$_.fields;fields.hidden=!!gallery;holder.append(fields);
  const button=(text,action,title,ref,off)=>{const b=document.createElement("button");b.type="button";b.textContent=text;b.title=title;b.disabled=busy||off;b.dataset.module=action;b.dataset.ref=ref;return b};
@@ -2235,59 +2229,6 @@ function pasteCopy(){
  finishCopy(el,anchor?"Pasted underneath. Drag it where you want it.":"Pasted into a new section below this one. Drag it where you want it.");
 }
 
-/* ---------- Homepage slideshow picture size ---------- */
-// A hero picture may grow beyond its original column; reallocate space instead of
-// scaling over the text or neighbouring slide. On phones the picture stays within the wrap.
-const HERO_SIZE_CSS=`main .hero-grid[data-gs-hero-size] .hero-image-card img{max-height:var(--gs-hero-height)}
-@media(min-width:901px){main .hero-grid[data-gs-hero-size]{grid-template-columns:minmax(0,var(--gs-hero-text)) minmax(320px,var(--gs-hero-picture))}main .hero-grid[data-gs-hero-size]>div{min-width:0;overflow-wrap:anywhere}}
-@media(max-width:900px){main .hero-grid[data-gs-hero-size] .hero-image-card{max-width:min(100%,var(--gs-hero-mobile))}}`;
-const heroGrid=img=>img?.tagName==="IMG"&&img.closest(".hero-image-card")?img.closest(".hero-slider .hero-grid"):null;
-function showPictureSize(img){
- const grid=heroGrid(img),slider=$("floatImageWidth");
- slider.max=grid?"150":"100";
- slider.value=Math.max(20,Math.min(Number(slider.max),Number(grid?.dataset.gsHeroSize)||parseFloat(img.style.width)||100));
- $("pictureSizeLabel").textContent=grid?"Hero image size":"Picture size";
- $("pictureSizeValue").textContent=slider.value+"%";
- slider.title=grid?"Enlarge this slide's image; it will stay within the banner on smaller screens":"Change the picture size";
-}
-function clearHeroSize(img){
- const grid=heroGrid(img);if(!grid)return;
- grid.removeAttribute("data-gs-hero-size");
- for(const name of ["text","picture","height","mobile"])grid.style.removeProperty("--gs-hero-"+name);
- if(!grid.getAttribute("style"))grid.removeAttribute("style");
-}
-function setHeroSize(value){
- const img=items[selected],view=views[selected];
- if(busy||!token||!heroGrid(img)||!heroGrid(view))return;
- const size=Math.max(20,Math.min(150,Math.round(Number(value)||100)));
- checkpoint("hero-size-"+selected);
- if(size>100){
-  ensureStyles("gs-hero-size-styles",HERO_SIZE_CSS);
-  // Upgrade the editor-owned sizing stylesheet on pages saved with the previous control.
-  const style=pageDoc.getElementById("gs-hero-size-styles"),d=view.ownerDocument;
-  if(style.textContent!==HERO_SIZE_CSS+"\n")style.textContent=HERO_SIZE_CSS+"\n";
-  const previewStyle=d.getElementById("gs-hero-size-styles");
-  if(!previewStyle)d.head.append(style.cloneNode(true));
-  else if(previewStyle.textContent!==style.textContent)previewStyle.textContent=style.textContent;
- }
- for(const el of [img,view]){
-  if(size>100){
-   const grid=heroGrid(el),factor=size/100;
-   grid.dataset.gsHeroSize=String(size);
-   grid.style.setProperty("--gs-hero-text",(2-.88*factor).toFixed(3)+"fr");
-   grid.style.setProperty("--gs-hero-picture",(.88*factor).toFixed(3)+"fr");
-   grid.style.setProperty("--gs-hero-height",Math.round(540*factor)+"px");
-   grid.style.setProperty("--gs-hero-mobile",Math.round(620*factor)+"px");
-  }else clearHeroSize(el);
-  Object.assign(el.style,{width:Math.min(size,100)+"%",height:"auto",maxWidth:"100%"});
- }
- $("pictureSizeValue").textContent=size+"%";
- if(pictureSizePointer===null){
-  message("Hero image size changed. Check Mobile view too, then save.","ok");
-  refresh();positionToolbar();
- }
-}
-
 /* ---------- Picture frames: deeper, shallower, wider ---------- */
 // Boxes that only exist to hold a picture, so they are what changes size.
 const SHAPERS=FRAMES+",.game-media,.app-media,.upcoming-art,.gallery-item,.showcase-item,.image-slot,.hero-card";
@@ -2394,7 +2335,6 @@ function stepFrame(action){
 function resetPicture(){
  const img=items[selected],shape=frameOf(img);
  checkpoint();lastCheckpoint="";
- clearHeroSize(img);
  if(shape){
   const row=shape.parentElement;
   shape.removeAttribute("data-gs-ratio");shape.style.removeProperty("--gs-ratio");
@@ -3063,32 +3003,7 @@ $("floatUrl").onchange=()=>{
 };
 $("floatDone").onclick=()=>{finishEditing();clearSelection()};
 $("floatHeading").onchange=()=>{finishEditing();changeTag($("floatHeading").value)};
-// Let the native range control manage its own pointer. Keep the toolbar fixed
-// until the final input event has been delivered, even if the pointer leaves it.
-function finishPictureSize(pointerId=pictureSizePointer){
- if(pictureSizePointer===null||pointerId!==pictureSizePointer)return;
- requestAnimationFrame(()=>{
-  if(pictureSizePointer!==pointerId)return;
-  pictureSizePointer=null;lastCheckpoint="";
-  message(heroGrid(items[selected])?"Hero image size changed. Check Mobile view too, then save.":"Layout updated in the preview. Check Mobile view too, then save.","ok");
-  refresh();positionToolbar();
- });
-}
-$("floatImageWidth").addEventListener("pointerdown",e=>{
- if(!e.isPrimary||e.button!==0||selected<0||busy)return;
- pictureSizePointer=e.pointerId;lastCheckpoint="";
-});
-window.addEventListener("pointerup",e=>finishPictureSize(e.pointerId),true);
-window.addEventListener("pointercancel",e=>finishPictureSize(e.pointerId),true);
-$("floatImageWidth").addEventListener("lostpointercapture",e=>finishPictureSize(e.pointerId));
-window.addEventListener("blur",()=>finishPictureSize());
-$("floatImageWidth").oninput=()=>{
- const value=$("floatImageWidth").value;
- if(heroGrid(items[selected]))return setHeroSize(value);
- $("pictureSizeValue").textContent=value+"%";
- setStyles({width:value+"%",height:"auto",maxWidth:"100%"},"width-"+selected);
-};
-$("floatImageWidth").onchange=()=>{if(pictureSizePointer===null)lastCheckpoint=""};
+$("floatImageWidth").oninput=()=>setStyles({width:$("floatImageWidth").value+"%",height:"auto",maxWidth:"100%"},"width-"+selected);
 $("imageAlt").oninput=()=>{
  if(selected<0)return;
  checkpoint("alt-"+selected);

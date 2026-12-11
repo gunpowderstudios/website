@@ -259,7 +259,7 @@ body.moving-tools iframe{pointer-events:none}
   <div class="tool-image">
    <button data-float="upload" title="Upload a new picture from your computer">📷 Replace</button>
    <button data-float="library" title="Use a picture that is already on the website">🖼 Library</button>
-   <span class="tool-label">Picture size</span><input id="floatImageWidth" type="range" min="20" max="100" value="100" aria-label="Picture size percentage">
+   <span class="tool-label" id="pictureSizeLabel">Picture size</span><input id="floatImageWidth" type="range" min="20" max="100" value="100" aria-label="Picture size percentage"><output id="pictureSizeValue" for="floatImageWidth">100%</output>
    <span class="tool-frame tool-pair" hidden><span class="tool-label">Frame</span><button data-float="shallower" title="Make the frame less deep">Shallower</button><button data-float="deeper" title="Make the frame deeper">Deeper</button><button data-float="thinner" title="Make this side narrower">Narrower</button><button data-float="wider" title="Make this side wider">Wider</button></span>
    <button data-float="fit" title="Switch between showing the full picture and filling the frame">Fit / Fill</button>
    <button data-float="caption" title="Add a caption under this picture, or edit the one it has">💬 Add caption</button>
@@ -681,7 +681,7 @@ function select(id){
   const video=youtube(el.querySelector("iframe")?.getAttribute("src"));
   $("videoUrl").value=video?watchLink(video):"";
  }else if(isImage){
-  $("floatImageWidth").value=Math.max(20,Math.min(100,parseFloat(el.style.width)||100));
+  showPictureSize(el);
   $("imageAlt").value=el.getAttribute("alt")||"";
   showZoom(el);
   showCaption(el);
@@ -1388,7 +1388,7 @@ function moduleName(el){
 }
 function moduleList(columns){
  const holder=document.createElement("div");holder.className="modules";
- if(!columns){const note=document.createElement("p");note.textContent="The slideshow has no separate modules. Click a picture on the page to replace it.";holder.append(note);return holder}
+ if(!columns){const note=document.createElement("p");note.textContent="The slideshow has no separate modules. Click a picture on the page to replace it or change its size.";holder.append(note);return holder}
  const gallery=openSection?.querySelector(".gs-photos");
  const fields=$_.fields;fields.hidden=!!gallery;holder.append(fields);
  const button=(text,action,title,ref,off)=>{const b=document.createElement("button");b.type="button";b.textContent=text;b.title=title;b.disabled=busy||off;b.dataset.module=action;b.dataset.ref=ref;return b};
@@ -2229,6 +2229,53 @@ function pasteCopy(){
  finishCopy(el,anchor?"Pasted underneath. Drag it where you want it.":"Pasted into a new section below this one. Drag it where you want it.");
 }
 
+/* ---------- Homepage slideshow picture size ---------- */
+// A hero picture may grow beyond its original column; reallocate space instead of
+// scaling over the text or neighbouring slide. On phones the picture stays within the wrap.
+const HERO_SIZE_CSS=`main .hero-grid[data-gs-hero-size] .hero-image-card img{max-height:var(--gs-hero-height)}
+@media(min-width:901px){main .hero-grid[data-gs-hero-size]{grid-template-columns:minmax(0,var(--gs-hero-text)) minmax(320px,var(--gs-hero-picture));gap:clamp(1.25rem,4vw,4rem)}main .hero-grid[data-gs-hero-size]>div{min-width:0;overflow-wrap:anywhere}}
+@media(max-width:900px){main .hero-grid[data-gs-hero-size] .hero-image-card{max-width:min(100%,var(--gs-hero-mobile))}}`;
+const heroGrid=img=>img?.tagName==="IMG"&&img.closest(".hero-image-card")?img.closest(".hero-slider .hero-grid"):null;
+function showPictureSize(img){
+ const grid=heroGrid(img),slider=$("floatImageWidth");
+ slider.max=grid?"150":"100";
+ slider.value=Math.max(20,Math.min(Number(slider.max),Number(grid?.dataset.gsHeroSize)||parseFloat(img.style.width)||100));
+ $("pictureSizeLabel").textContent=grid?"Hero image size":"Picture size";
+ $("pictureSizeValue").textContent=slider.value+"%";
+ slider.title=grid?"Enlarge this slide's image; it will stay within the banner on smaller screens":"Change the picture size";
+}
+function clearHeroSize(img){
+ const grid=heroGrid(img);if(!grid)return;
+ grid.removeAttribute("data-gs-hero-size");
+ for(const name of ["text","picture","height","mobile"])grid.style.removeProperty("--gs-hero-"+name);
+ if(!grid.getAttribute("style"))grid.removeAttribute("style");
+}
+function setHeroSize(value){
+ const img=items[selected],view=views[selected];
+ if(busy||!token||!heroGrid(img)||!heroGrid(view))return;
+ const size=Math.max(20,Math.min(150,Math.round(Number(value)||100)));
+ checkpoint("hero-size-"+selected);
+ if(size>100){
+  ensureStyles("gs-hero-size-styles",HERO_SIZE_CSS);
+  const d=view.ownerDocument;
+  if(!d.getElementById("gs-hero-size-styles"))d.head.append(pageDoc.getElementById("gs-hero-size-styles").cloneNode(true));
+ }
+ for(const el of [img,view]){
+  clearHeroSize(el);
+  if(size>100){
+   const grid=heroGrid(el),factor=size/100;
+   grid.dataset.gsHeroSize=String(size);
+   grid.style.setProperty("--gs-hero-text",(2-.88*factor).toFixed(3)+"fr");
+   grid.style.setProperty("--gs-hero-picture",(.88*factor).toFixed(3)+"fr");
+   grid.style.setProperty("--gs-hero-height",Math.round(540*factor)+"px");
+   grid.style.setProperty("--gs-hero-mobile",Math.round(620*factor)+"px");
+  }
+  Object.assign(el.style,{width:Math.min(size,100)+"%",height:"auto",maxWidth:"100%"});
+ }
+ showPictureSize(img);refresh();positionToolbar();
+ message("Hero image size changed. Check Mobile view too, then save.","ok");
+}
+
 /* ---------- Picture frames: deeper, shallower, wider ---------- */
 // Boxes that only exist to hold a picture, so they are what changes size.
 const SHAPERS=FRAMES+",.game-media,.app-media,.upcoming-art,.gallery-item,.showcase-item,.image-slot,.hero-card";
@@ -2335,6 +2382,7 @@ function stepFrame(action){
 function resetPicture(){
  const img=items[selected],shape=frameOf(img);
  checkpoint();lastCheckpoint="";
+ clearHeroSize(img);
  if(shape){
   const row=shape.parentElement;
   shape.removeAttribute("data-gs-ratio");shape.style.removeProperty("--gs-ratio");
@@ -3003,7 +3051,13 @@ $("floatUrl").onchange=()=>{
 };
 $("floatDone").onclick=()=>{finishEditing();clearSelection()};
 $("floatHeading").onchange=()=>{finishEditing();changeTag($("floatHeading").value)};
-$("floatImageWidth").oninput=()=>setStyles({width:$("floatImageWidth").value+"%",height:"auto",maxWidth:"100%"},"width-"+selected);
+$("floatImageWidth").oninput=()=>{
+ const value=$("floatImageWidth").value;
+ if(heroGrid(items[selected]))return setHeroSize(value);
+ $("pictureSizeValue").textContent=value+"%";
+ setStyles({width:value+"%",height:"auto",maxWidth:"100%"},"width-"+selected);
+};
+$("floatImageWidth").onchange=()=>{lastCheckpoint=""};
 $("imageAlt").oninput=()=>{
  if(selected<0)return;
  checkpoint("alt-"+selected);

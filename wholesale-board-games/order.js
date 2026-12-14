@@ -20,5 +20,22 @@ $("meter-price").textContent=pct===null?"Email us for your price":pct?"You pay a
 if(boxes)$("meter-price").textContent+=" · "+boxes+(boxes===1?" carton":" cartons");
 $("meter-next").innerHTML=!next?'<a href="mailto:info@gunpowderstudios.co.uk?subject=Large%20wholesale%20order">Email us about your discount →</a>':"Add "+pounds(next[0]-rrp)+" (RRP) "+(next[1]===null?"and email us for a better price":"for "+next[1]+"% off");
 }
-form.addEventListener("input",total);total();const siteKey="0x4AAAAAAGurNfck0m1rF71u"; // Cloudflare Turnstile public site key
-let token="",widget;const status=$("trade-status"),button=$("trade-submit");if(siteKey){const script=document.createElement("script");script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";script.onload=()=>{widget=turnstile.render("#trade-turnstile",{sitekey:siteKey,action:"wholesale-order",callback:t=>{token=t;button.disabled=false;status.textContent="Ready to submit.";}, "expired-callback":()=>{token="";button.disabled=true;}});};document.head.appendChild(script);}form.onsubmit=async e=>{e.preventDefault();if(!siteKey||!token)return;const rows=items();if(!rows.length){status.textContent="Choose at least one carton or book.";return;}button.disabled=true;try{const r=await fetch("https://boxpacker.gunpowderstudios.co.uk/api/wholesale-submit",{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json"},body:JSON.stringify({...Object.fromEntries(new FormData(form)),items:rows,token})});const j=await r.json();if(!r.ok||!j.id)throw Error(j.error||"Request failed");form.reset();total();status.textContent="Order request received: "+j.id+". We will review it and contact you.";}catch(e){status.textContent="Could not submit: "+e.message+". Please email us if needed.";}finally{token="";turnstile.reset(widget);}};})();
+// Delivery: free in the UK; a live UPS estimate for the listed countries; otherwise we quote.
+const api="https://boxpacker.gunpowderstudios.co.uk/api/wholesale-submit",where=form.elements.country,postcode=form.elements.postcode,line=$("meter-delivery");
+let timer,asked="";
+const show=t=>{line.textContent=t;line.hidden=!t;};
+function delivery(){
+const code=where.selectedOptions[0]?.dataset.code,other=where.value==="Other",rows=items(),pc=postcode.value.trim();
+$("other-country").hidden=!other;form.elements.otherCountry.required=other;
+const key=JSON.stringify([code,pc.toUpperCase(),rows]);if(key===asked)return;asked=key;clearTimeout(timer);
+if(!where.value)return show("");
+if(code==="GB")return show("Free UK delivery");
+if(other)return show("Delivery: we'll quote you");
+if(!rows.length)return show("");
+if(pc.length<3)return show("Add your postcode to see a delivery estimate");
+show("Checking UPS price…");
+timer=setTimeout(async()=>{let text="Delivery: we'll quote you";try{const r=await fetch(api,{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json"},body:JSON.stringify({quote:true,country:code,postcode:pc,items:rows})});const j=await r.json();if(r.ok&&j.pence>0)text="Delivery about "+pounds(j.pence)+" by UPS, confirmed on your invoice";}catch{}if(key===asked)show(text);},1500);
+}
+const update=()=>{total();delivery();};
+form.addEventListener("input",update);form.addEventListener("change",update);$("trade-products").addEventListener("click",delivery);form.addEventListener("reset",()=>setTimeout(update));update();const siteKey="0x4AAAAAAGurNfck0m1rF71u"; // Cloudflare Turnstile public site key
+let token="",widget;const status=$("trade-status"),button=$("trade-submit");if(siteKey){const script=document.createElement("script");script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";script.onload=()=>{widget=turnstile.render("#trade-turnstile",{sitekey:siteKey,action:"wholesale-order",callback:t=>{token=t;button.disabled=false;status.textContent="Ready to submit.";}, "expired-callback":()=>{token="";button.disabled=true;}});};document.head.appendChild(script);}form.onsubmit=async e=>{e.preventDefault();if(!siteKey||!token)return;const rows=items();if(!rows.length){status.textContent="Choose at least one carton or book.";return;}button.disabled=true;try{const data=Object.fromEntries(new FormData(form));const r=await fetch(api,{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json"},body:JSON.stringify({...data,country:data.country==="Other"?data.otherCountry:data.country,address:(data.address+"\n"+data.postcode).slice(0,1000),items:rows,token})});const j=await r.json();if(!r.ok||!j.id)throw Error(j.error||"Request failed");form.reset();total();status.textContent="Order request received: "+j.id+". We will review it and contact you.";}catch(e){status.textContent="Could not submit: "+e.message+". Please email us if needed.";}finally{token="";turnstile.reset(widget);}};})();

@@ -49,6 +49,14 @@
     "Mexico"
   ]
 };
+  /* Book of Dungeon books (KDP): visitors in a country where the book is sold go straight to that
+     country's product page. Other countries fall back to the Gunpowder shop as before.
+     Markets taken from KDP, 16 Dec 2026. */
+  var domains = {GB:"amazon.co.uk",US:"amazon.com",DE:"amazon.de",FR:"amazon.fr",ES:"amazon.es",IT:"amazon.it",NL:"amazon.nl",PL:"amazon.pl",SE:"amazon.se",BE:"amazon.com.be",IE:"amazon.ie",CA:"amazon.ca"};
+  var books = {
+    "B0G2JTKKNB": ["GB","US","DE","FR","ES","IT","NL","PL","SE","BE","IE","CA"],
+    "B0HVCTKSY4": ["GB","US","DE","FR","ES","IT","NL","PL","SE","BE","IE"]
+  };
   var ukStore = stores.GB[0];
   var ukProduct = "https://www.amazon.co.uk/dp/";
   var links = Array.prototype.slice.call(document.querySelectorAll('a[href]')).filter(function (link) {
@@ -63,9 +71,18 @@
     })
     .then(function (data) {
       var match = data.match(/^loc=([A-Z]{2})\s*$/m);
-      if (!match || !stores[match[1]]) return;
+      if (!match) return;
+      links.forEach(function (link) {
+        var asin = link.getAttribute('href').replace(ukProduct, "");
+        if (books[asin] && books[asin].indexOf(match[1]) !== -1) {
+          link.href = "https://www." + domains[match[1]] + "/dp/" + asin;
+          link.setAttribute("data-geo-done", "1");
+        }
+      });
+      if (!stores[match[1]]) return;
       var store = stores[match[1]];
       links.forEach(function (link) {
+        if (link.getAttribute("data-geo-done")) return;
         var keepProduct = match[1] === "GB" && link.getAttribute('href').indexOf(ukProduct) === 0;
         if (!keepProduct) link.href = store[0];
         /* Keep page's design and label, but add country when label already names Amazon. */

@@ -25,7 +25,7 @@ Nothing here happens without Tim's explicit permission. The WordPress site stays
 ## Old addresses
 Same address on the new site: `/`, `/bag-of-dungeon/`, `/book-of-dungeon/`, `/bag-of-dungeon-2/`,
 `/bag-of-dungeon-legends/`, `/bodfigures/`, `/7moons/`,
-`/kastles-card-game/`, `/rabbito/`, `/cheese/`, `/coming-soon/`, `/apoc/`, `/about-us/`, `/contact-us/`, `/shop/`, `/wholesale-board-games/`, `/apps/`.
+`/kastles-card-game/`, `/rabbito/`, `/cheese/`, `/coming-soon/`, `/prepper/`, `/about-us/`, `/contact-us/`, `/shop/`, `/wholesale-board-games/`, `/apps/`.
 
 Everything else is retired. Old addresses are forwarded by small pages in this repository
 (list and script: `launch/redirects.py`; `404.html` catches other old shop addresses). Nothing

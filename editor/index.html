@@ -962,7 +962,7 @@ async function uploadBackdrop(file){
   const image=await encodeImage(file);
   const path=await freePath("background-"+(slugify(file.name.replace(/\.[^.]+$/,"")).slice(0,50)||"image"),image.extension);
   if(loaded===target.page&&pageDoc.contains(target.card||target.section)){
-   uploads.push({path,blob:image.blob,url:URL.createObjectURL(image.blob),uploaded:false});deleted.delete(path);ready=path;
+   uploads.push({path,blob:image.blob,fallback:image.fallback,url:URL.createObjectURL(image.blob),uploaded:false});deleted.delete(path);ready=path;
   }
  }catch(error){message("Could not prepare the picture: "+explain(error),"error")}
  busy=false;refresh();
@@ -1618,13 +1618,54 @@ async function encodeImage(file){
  let blob=await encode("image/webp");
  // Some browsers cannot create WebP and silently return PNG instead.
  if(blob.type!=="image/webp"&&file.type==="image/jpeg")blob=await encode("image/jpeg");
- return{blob,width:canvas.width,height:canvas.height,extension:{"image/webp":"webp","image/jpeg":"jpg"}[blob.type]||"png"};
+ // Keep an optimised compatible copy for browsers that cannot decode WebP.
+ let fallback=null;
+ if(blob.type==="image/webp"){
+  const legacy=document.createElement("canvas"),ratio=Math.min(1,1400/Math.max(canvas.width,canvas.height));
+  legacy.width=Math.round(canvas.width*ratio);legacy.height=Math.round(canvas.height*ratio);
+  const ctx=legacy.getContext("2d");ctx.imageSmoothingQuality="high";ctx.drawImage(canvas,0,0,legacy.width,legacy.height);
+  const pixels=ctx.getImageData(0,0,legacy.width,legacy.height).data;
+  let alpha=false;for(let i=3;i<pixels.length;i+=4)if(pixels[i]!==255){alpha=true;break}
+  const type=alpha?"image/png":"image/jpeg",extension=alpha?"png":"jpg";
+  if(alpha&&Math.max(legacy.width,legacy.height)>1000){
+   const ratio=Math.min(1,1000/Math.max(canvas.width,canvas.height));
+   legacy.width=Math.round(canvas.width*ratio);legacy.height=Math.round(canvas.height*ratio);
+   ctx.imageSmoothingQuality="high";ctx.drawImage(canvas,0,0,legacy.width,legacy.height);
+  }
+  const copy=await new Promise((resolve,reject)=>legacy.toBlob(b=>b?resolve(b):reject(Error("Compatible image conversion failed")),type,.80));
+  fallback={blob:copy,extension};
+ }
+ return{blob,width:canvas.width,height:canvas.height,extension:{"image/webp":"webp","image/jpeg":"jpg"}[blob.type]||"png",fallback};
 }
 // A name in the uploads folder that no other picture is using.
 async function freePath(name,extension){
  let path="images/uploads/"+name+"."+extension,n=1;
- while(uploads.some(u=>u.path===path)||await pictureExists(path))path="images/uploads/"+name+"-"+(++n)+"."+extension;
+ while(uploads.some(u=>u.path===path)||await pictureExists(path)||await Promise.all(companionPaths(path).map(pictureExists)).then(a=>a.some(Boolean)))path="images/uploads/"+name+"-"+(++n)+"."+extension;
  return path;
+}
+// The secondary image follows the primary path, and is hidden from the picture library.
+const companionPaths=path=>/\.webp$/i.test(path)?[path+".jpg",path+".png"]:[];
+async function putPicture(path,blob){
+ const content=toBase64(await blob.arrayBuffer());
+ try{await github(path,"PUT",{message:"Add website image "+path.split("/").pop(),content,branch:BRANCH})}
+ catch(error){const existing=await github(path).catch(()=>null);if(!existing||await fileData(existing)!==content)throw error}
+}
+async function putCompanion(path,fallback){if(fallback)await putPicture(path+"."+fallback.extension,fallback.blob)}
+async function removeCompanions(path){
+ for(const at of companionPaths(path)){
+  const existing=await github(at).catch(e=>{if(e.status===404)return null;throw e});
+  if(existing)await github(at,"DELETE",{message:"Remove unused compatible image",sha:existing.sha,branch:BRANCH});
+ }
+}
+async function copyCompanions(path,next){
+ for(const at of companionPaths(path)){
+  const old=await github(at).catch(e=>{if(e.status===404)return null;throw e});
+  if(!old)continue;
+  const to=next+at.slice(path.length);
+  const found=await github(to).catch(e=>{if(e.status===404)return null;throw e});
+  if(found){if(found.sha!==old.sha)throw Error("A compatible image already has that name.");continue}
+  await github(to,"PUT",{message:"Copy compatible website image",content:await fileData(old),branch:BRANCH});
+ }
 }
 function setPicture(id,src,previewSrc,width,height){
  const target=items[id];
@@ -1654,7 +1695,7 @@ async function replaceImage(file){
   if(folder!=="home"&&!name.startsWith(folder))name=folder+"-"+name;
   const path=await freePath(name,image.extension);
   if(loaded!==page||items[id]!==target)return;
-  const upload={path,blob:image.blob,url:URL.createObjectURL(image.blob),uploaded:false};
+  const upload={path,blob:image.blob,fallback:image.fallback,url:URL.createObjectURL(image.blob),uploaded:false};
   uploads.push(upload);deleted.delete(path);
   const src="../".repeat(page.path.split("/").length-1)+path;
   setPicture(id,src,upload.url,image.width,image.height);
@@ -1680,7 +1721,7 @@ async function sitePictures(){
  const paths=new Set((await siteFiles()).filter(p=>p.startsWith("images/")&&IMAGE_LINK.test(p)&&!/^images\/(share\/|favicon|apple-touch-icon|section-placeholder)/.test(p)));
  uploads.forEach(u=>paths.add(u.path));
  // Where a picture is stored as both PNG and WebP, show it once.
- const list=[...paths].filter(p=>!deleted.has(p)&&!(/\.png$/i.test(p)&&paths.has(p.replace(/png$/i,"webp"))));
+ const list=[...paths].filter(p=>!deleted.has(p)&&!/\.webp\.(jpg|png)$/i.test(p)&&!(/\.png$/i.test(p)&&paths.has(p.replace(/png$/i,"webp"))));
  // Added just now (newest first), then earlier uploads, then the original site pictures.
  const recent=uploads.map(u=>u.path);
  const rank=p=>recent.includes(p)?-1-recent.indexOf(p):p.startsWith("images/uploads/")?0:1;
@@ -1751,8 +1792,9 @@ async function uploadToLibrary(files){
    if(file.size>25*1024*1024)throw Error("it is larger than 25MB");
    const image=await encodeImage(file);
    const path=await freePath(slugify(file.name.replace(/\.[^.]+$/,"")).slice(0,60)||"image",image.extension);
-   await github(path,"PUT",{message:"Add website image "+path.split("/").pop(),content:toBase64(await image.blob.arrayBuffer()),branch:BRANCH});
-   uploads.push({path,blob:image.blob,url:URL.createObjectURL(image.blob),uploaded:true});deleted.delete(path);added++;
+   await putCompanion(path,image.fallback);
+   await putPicture(path,image.blob);
+   uploads.push({path,blob:image.blob,fallback:image.fallback,url:URL.createObjectURL(image.blob),uploaded:true});deleted.delete(path);added++;
   }catch(error){
    problems.push(file.name+" ("+explain(error)+")");
    if(error.status===401||error.status===403)break;
@@ -1807,6 +1849,7 @@ async function deletePicture(path){
    if(!upload||upload.uploaded){
     const existing=await github(path);
     await github(path,"DELETE",{message:"Delete website image "+file,sha:existing.sha,branch:BRANCH});
+    await removeCompanions(path);
    }
    if(upload){URL.revokeObjectURL(upload.url);uploads.splice(uploads.indexOf(upload),1)}
    deleted.add(path);
@@ -1852,7 +1895,7 @@ function renamePlan(taken){
   if(!name){problems.set(from,"Needs some letters or numbers");continue}
   if(to===from)continue;
   changes.push({from,to});
-  if(taken.has(to))problems.set(from,"A picture already has this name");
+  if(taken.has(to)||companionPaths(to).some(p=>taken.has(p)))problems.set(from,"A picture already has this name");
   if(claimed.has(to))for(const x of [from,claimed.get(to)])problems.set(x,"Two pictures have been given this name");
   else claimed.set(to,from);
  }
@@ -1947,7 +1990,7 @@ async function saveNames(){
    if(published.length){
     const entry=(path,rest)=>({path,mode:"100644",type:"blob",...rest});
     const tree=await githubData("trees","POST",{base_tree:base,tree:[
-     ...published.flatMap(c=>[entry(c.to,{sha:shas.get(c.from)}),entry(c.from,{sha:null})]),
+     ...published.flatMap(c=>[entry(c.to,{sha:shas.get(c.from)}),entry(c.from,{sha:null}),...companionPaths(c.from).filter(at=>shas.has(at)).flatMap(at=>[entry(c.to+at.slice(c.from.length),{sha:shas.get(at)}),entry(at,{sha:null})])]),
      ...found.map(x=>entry(x.file,{content:x.next}))]});
     const commit=await githubData("commits","POST",{message:"Rename "+(published.length===1?"1 website image":published.length+" website images")+"\n\n"+published.map(c=>short(c.from)+" -> "+short(c.to)).join("\n"),tree:tree.sha,parents:[head]});
     try{await githubData("refs/heads/"+BRANCH,"PATCH",{sha:commit.sha,force:false})}
@@ -2015,6 +2058,7 @@ async function renamePicture(path){
    if(!unsaved){
     libraryMessage("Renaming "+file+"…");
     if(!there){await github(next,"PUT",{message:"Rename website image "+file+" to "+fresh,content:await fileData(old),branch:BRANCH})}
+    await copyCompanions(path,next);
     started=true;
     for(const page of found){
      libraryMessage("Updating "+pageName(page.file)+"…");
@@ -2031,7 +2075,7 @@ async function renamePicture(path){
     const bytes=Uint8Array.from(atob(await fileData(old)),c=>c.charCodeAt(0)),blob=new Blob([bytes],{type:"image/"+(ending==="jpg"?"jpeg":ending)});
     copy={blob,url:URL.createObjectURL(blob),uploaded:true};
    }
-   if(!unsaved)await github(path,"DELETE",{message:"Delete website image "+file+" (renamed to "+fresh+")",sha:old.sha,branch:BRANCH});
+   if(!unsaved){await github(path,"DELETE",{message:"Delete website image "+file+" (renamed to "+fresh+")",sha:old.sha,branch:BRANCH});await removeCompanions(path)}
    uploads=uploads.filter(u=>u!==upload&&u.path!==next);
    copy.path=next;uploads.push(copy);
    repointOpenPage(swap);deleted.add(path);deleted.delete(next);
@@ -2874,6 +2918,7 @@ async function save(){
   for(let i=0;i<pending.length;i++){
    const u=pending[i],content=toBase64(await u.blob.arrayBuffer());
    message("Uploading picture "+(i+1)+" of "+pending.length+"…");
+   await putCompanion(u.path,u.fallback);
    try{await github(u.path,"PUT",{message:"Add website image "+u.path.split("/").pop(),content,branch:BRANCH})}
    catch(error){
     // An earlier attempt may have uploaded it before the connection dropped.

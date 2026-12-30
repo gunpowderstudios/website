@@ -1,4 +1,5 @@
 // Standalone Stripe Checkout test-mode Worker. No Box Packer or live payment credentials.
+import {handleStripeWebhook} from './notifications.mjs';
 import catalogue from '../shop/basket/catalogue.json';
 import {deliveryPence} from '../shop/basket/delivery.mjs';
 import {vatSummary,vatRate} from '../shop/basket/vat.mjs';
@@ -74,6 +75,7 @@ export function verifiedOrder(session,products=catalogue){
   return{status:'paid',reference:m.order_reference,items,subtotal,shipping,total,vat};
 }
 export default {async fetch(request,env){
+  if(new URL(request.url).pathname==='/stripe-webhook')return handleStripeWebhook(request,env,verifiedOrder);
   const origin=request.headers.get('Origin');
   const cors=origins.has(origin)?{'Access-Control-Allow-Origin':origin,'Vary':'Origin','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type'}:{};
   const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json','Cache-Control':'no-store'}});

@@ -15,9 +15,9 @@ const metadata=Object.fromEntries([...p].filter(([k])=>k.startsWith('metadata[')
 const id='cs_test_'+('X'.repeat(40));
 let session={id,object:'checkout.session',livemode:false,mode:'payment',metadata,client_reference_id:metadata.order_reference,status:'complete',payment_status:'paid',currency:'gbp',amount_subtotal:5998,amount_total:5998,payment_intent:'pi_test'};
 const secret='whsec_test_example_not_real';
-const env={CHECKOUT_ENABLED:'yes',STRIPE_SECRET_KEY:'sk_test_dummy',STRIPE_WEBHOOK_SECRET:secret,RETAIL_ORDERS_DB:db,ORDER_EMAILS_ENABLED:'yes',RESEND_API_KEY:'fake',ORDER_EMAIL_FROM:'test@example.com',ORDER_EMAIL_TO:'test@example.com'};
+const env={CHECKOUT_ENABLED:'yes',STRIPE_SECRET_KEY:'sk_test_dummy',STRIPE_WEBHOOK_SECRET:secret,RETAIL_ORDERS_DB:db,ORDER_EMAILS_ENABLED:'yes',BREVO_API_KEY:'fake',ORDER_EMAIL_FROM:'test@example.com',ORDER_EMAIL_TO:'test@example.com'};
 const calls=[];
-globalThis.fetch=async(url,init)=>{if(url.startsWith('https://api.stripe.com/'))return Response.json(session);calls.push({body:JSON.parse(init.body),key:init.headers['Idempotency-Key']});return Response.json({id:'email-'+calls.length});};
+globalThis.fetch=async(url,init)=>{if(url.startsWith('https://api.stripe.com/'))return Response.json(session);assert.equal(url,'https://api.brevo.com/v3/smtp/email');assert.equal(init.headers['api-key'],'fake');const body=JSON.parse(init.body);calls.push({body,key:body.headers.idempotencyKey});return Response.json({messageId:'email-'+calls.length});};
 async function request(event,delta=0,bad=false){
   const raw=JSON.stringify(event),t=Math.floor(Date.now()/1000)+delta,enc=new TextEncoder();
   const key=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
@@ -32,7 +32,15 @@ session.payment_status='unpaid';assert.equal((await handleStripeWebhook(await re
 assert.equal((await handleStripeWebhook(await request(event),{...env,ORDER_EMAILS_ENABLED:'no'},verifiedOrder)).status,200);
 assert.equal(calls.length,0);assert.equal(engine.prepare('SELECT count(*) AS n FROM retail_orders').get().n,1);
 assert.equal((await handleStripeWebhook(await request(event),env,verifiedOrder)).status,200);
-assert.equal(calls.length,2);assert.equal(calls[0].body.to[0],'test@example.com');assert(calls[0].body.text.includes('£59.98'));assert(calls[0].body.text.includes('£7.50'));assert.notEqual(calls[0].key,calls[1].key);
+assert.equal(calls.length,2);assert.equal(calls[0].body.to[0].email,'test@example.com');assert(calls[0].body.textContent.includes('£59.98'));assert(calls[0].body.textContent.includes('£7.50'));assert.notEqual(calls[0].key,calls[1].key);assert.match(calls[0].key,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);assert.equal(calls[0].body.sender.name,'Gunpowder Studios');
 assert.equal((await handleStripeWebhook(await request(event),env,verifiedOrder)).status,200);assert.equal(calls.length,2);
 assert.equal(engine.prepare('SELECT count(*) AS n FROM retail_orders').get().n,1);assert.equal(engine.prepare('SELECT count(*) AS n FROM retail_email_delivery WHERE provider_id IS NOT NULL').get().n,2);
+// Simulate an ambiguous provider response: same idempotency key on retries, then stop after expiry.
+const priorKey=calls[0].key;
+const priorKind=calls[0].body.tags[1];
+engine.prepare('UPDATE retail_email_delivery SET provider_id=NULL WHERE session_id=? AND kind=?').run(id,priorKind);
+assert.equal((await handleStripeWebhook(await request(event),env,verifiedOrder)).status,200);
+assert.equal(calls.length,3);assert.equal(calls[2].key,priorKey);
+engine.prepare('UPDATE retail_email_delivery SET provider_id=NULL,first_attempt_at=? WHERE session_id=? AND kind=?').run(Date.now()-15*60*1000,id,priorKind);
+assert.equal((await handleStripeWebhook(await request(event),env,verifiedOrder)).status,503);assert.equal(calls.length,3);
 console.log('PASS: signed, forged, expired, live, unpaid, disabled email, paid email, duplicate webhook, real SQLite ledger; mocked email provider');

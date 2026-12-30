@@ -79,6 +79,7 @@ async function start(){
   // Product-page links can use ?add=product-id. Strip the parameter so reloads do not add again.
   const params=new URLSearchParams(location.search),add=params.get('add');
   if(add&&products.some(p=>p.id===add)){change(add,(cart[add]||0)+1,true);params.delete('add');history.replaceState(null,'',location.pathname+(params.size?'?'+params.toString():'')+location.hash);}
+  if(params.get('checkout')==='cancelled')message.textContent='Checkout cancelled. Your basket is saved; no money has been taken.';
   if(params.get('checkout')==='returned')message.textContent='Returned from Stripe test checkout. Verify the test payment in your Stripe dashboard; no real money has been taken.';
   if(CHECKOUT_ENDPOINT){checkout.textContent='Test checkout with Stripe';if(!params.has('checkout'))message.textContent='Stripe test mode — no real money will be taken.';}
   checkout.addEventListener('click',async()=>{

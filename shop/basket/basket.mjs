@@ -22,7 +22,7 @@ export function cartSummary(cart,products){
 }
 // Set to the separate test-mode Cloudflare Worker URL only after deploying it.
 // The Worker refuses live Stripe keys. Never put secret keys in the website.
-const CHECKOUT_ENDPOINT='';
+const CHECKOUT_ENDPOINT='https://gunpowder-retail-checkout-test.tim-c02.workers.dev/checkout';
 const escapeText=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function start(){
   const el=id=>document.getElementById(id);

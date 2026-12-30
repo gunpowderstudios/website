@@ -53,6 +53,27 @@ footer{background:#0d0c0a;color:#bfb4a2;padding:3.5rem 0 2rem}.footer-grid{displ
 nav a.nav-cta, nav.links a.pill.amazon, nav.links a.pill.etsy, nav.links a.shop.amazon, nav.links a.shop.etsy {display:inline-flex;align-items:center;justify-content:center;width:210px;min-height:50px;box-sizing:border-box;text-align:center;flex-shrink:0;white-space:nowrap}
 @media(max-width:900px){nav a.nav-cta,nav.links a.pill.amazon,nav.links a.pill.etsy,nav.links a.shop.amazon,nav.links a.shop.etsy{width:170px}}
 @media(max-width:720px){nav a.nav-cta,nav.links a.pill.amazon,nav.links a.pill.etsy,nav.links a.shop.amazon,nav.links a.shop.etsy{width:100%;min-height:48px}}
+
+/* Mobile homepage: full-width game features instead of compact cards. */
+.mobile-showcase,.mobile-game-links{display:none}
+@media (max-width:720px){
+  #games{padding:0}
+  #games>.desktop-feature-cards,.games>.wrap>.games-grid{display:none}
+  #games>.mobile-showcase,.games>.wrap>.mobile-game-links{display:block}
+  .mobile-game{padding:40px 0 32px;color:#fff5e2;background:radial-gradient(ellipse at 75% 32%,rgba(217,156,56,.2),transparent 65%),linear-gradient(125deg,#0e0d0b,#251c12 55%,#100a08);border-bottom:1px solid rgba(255,255,255,.12)}
+  .mobile-game--book{background:radial-gradient(ellipse at 70% 35%,#493321,transparent 70%),linear-gradient(125deg,#190e0a,#281a12)}
+  .mobile-game--forest{background:radial-gradient(ellipse at 70% 35%,#263d26,transparent 70%),linear-gradient(125deg,#0c160f,#19291a)}
+  .mobile-game--legends{background:radial-gradient(ellipse at 70% 35%,#35243e,transparent 70%),linear-gradient(125deg,#151018,#241a2b)}
+  .mobile-game--relics{background:radial-gradient(ellipse at 70% 35%,#382c45,transparent 70%),linear-gradient(125deg,#151018,#211726)}
+  main #games .mobile-game :is(h1,h2){color:#fff5e2;font-size:clamp(2.5rem,10vw,3.4rem);margin:0}
+  main .mobile-game p{color:#e1d4c0;font-size:1.125rem;margin:1rem 0 1.4rem}
+  .mobile-game .btn{margin-bottom:24px}
+  .mobile-game-image{display:block;text-decoration:none}
+  .mobile-game-image img{display:block;width:100%;height:auto;object-fit:contain;filter:drop-shadow(0 16px 24px rgba(0,0,0,.32))}
+  .mobile-game-links{list-style:none;margin:0;padding:0}
+  .mobile-game-links a{display:flex;justify-content:space-between;align-items:center;min-height:48px;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.16);font-weight:750;color:#f8efd9}
+  .mobile-game-links a:hover{color:#efbd66}
+}
 </style>
 <link rel="stylesheet" href="footer.css">
 <link rel="stylesheet" href="header.css?v=20261230-wordmark">
@@ -118,13 +139,60 @@ nav a.nav-cta, nav.links a.pill.amazon, nav.links a.pill.etsy, nav.links a.shop.
     </div>
   </div>
 </section>
-<section id="games"><div class="wrap"><div class="section-head"><h2>Start your adventure</h2><p>From classic dungeon crawling to pencil-and-paper quests, our games are designed to be quick to learn, fun to replay and easy to get to the table.</p></div><div class="feature-grid"><a class="feature feature-main" href="bag-of-dungeon/"><h3>Bag of Dungeon</h3><p>A classic dungeon crawl in a bag. Explore, battle monsters, steal treasure, find the Ring of Creation and escape the Red Dragon.</p><span class="link">Discover Bag of Dungeon →</span></a><a class="feature feature-book" href="book-of-dungeon/" data-gs-cardpic="" style="background-image: linear-gradient(rgba(20, 15, 10, 0.05) 0%, rgba(18, 14, 10, 0.2) 42%, rgba(10, 8, 6, 0.88) 100%), url(&quot;images/uploads/background-book-back-pack.webp&quot;);"><h3>Book of Dungeon</h3><p>100 draw-and-play dungeons. All you need is a pencil, some courage and a willingness to meet an untimely end.</p><span class="link">Open the book →</span></a><a class="feature feature-forest" href="bag-of-dungeon-2/"><h3>BOD2: The Cursed Forest</h3><p>Leave the dungeon behind and enter the cursed forest of Calen Taur. Play alone or connect it to the original game.</p><span class="link">Enter the forest →</span></a><a class="feature feature-legends" href="bag-of-dungeon-legends/"><h3>Legends Expansions</h3><p>New heroes, encounters, powers and ancient relics that add more variety and danger to the Bag of Dungeon world.</p><span class="link">Meet the legends →</span></a><a class="feature feature-minis" href="bodfigures/"><h3>Official BOD Miniatures</h3><p>Detailed, custom-designed resin figures for the heroes, monsters and expansions of Bag of Dungeon.</p><span class="link">See the miniatures →</span></a></div></div></section>
+<section id="games"><div class="mobile-showcase" aria-label="Featured games">
+  <article class="mobile-game mobile-game--bod">
+    <div class="wrap">
+      <h1>Bag of Dungeon</h1>
+      <p>A dungeon crawler. In a bag. Explore a different dungeon every game, battle monsters, steal treasure, find the Ring of Creation and escape the Red Dragon.</p>
+      <a class="btn btn-primary" href="bag-of-dungeon/">Discover Bag of Dungeon →</a>
+      <a class="mobile-game-image" href="bag-of-dungeon/"><img src="images/uploads/bag-of-dungeon.webp" alt="Bag of Dungeon board game box and bag" width="1600" height="1600" loading="lazy" decoding="async"></a>
+    </div>
+  </article>
+  <article class="mobile-game mobile-game--book">
+    <div class="wrap">
+      <h2>Book of Dungeon</h2>
+      <p>The pencil is mightier than the sword. Draw your own adventure as you explore 100 deadly dungeons, avoid traps, battle monsters and collect treasure.</p>
+      <a class="btn btn-primary" href="book-of-dungeon/">Discover Book of Dungeon →</a>
+      <a class="mobile-game-image" href="book-of-dungeon/"><img src="images/uploads/book-of-dungeon-now-in-paperback-and-hardback.webp" alt="Book of Dungeon paperback and hardback editions" width="1600" height="1600" loading="lazy" decoding="async"></a>
+    </div>
+  </article>
+  <article class="mobile-game mobile-game--forest">
+    <div class="wrap">
+      <h2>Bag of Dungeon 2</h2>
+      <p>Leave the dungeon. Enter the forest. A standalone adventure set beneath the twisted branches of Calen Taur. Play it on its own or connect it to Bag of Dungeon.</p>
+      <a class="btn btn-primary" href="bag-of-dungeon-2/">Discover The Cursed Forest →</a>
+      <a class="mobile-game-image" href="bag-of-dungeon-2/"><img src="images/uploads/bag-of-dungeon-the-cursed-forest.webp" alt="Bag of Dungeon 2: The Cursed Forest" width="1600" height="1600" loading="lazy" decoding="async"></a>
+    </div>
+  </article>
+  <article class="mobile-game mobile-game--legends">
+    <div class="wrap">
+      <h2>Legends</h2>
+      <p>Become a legend. Expand your Bag of Dungeon adventures with four new characters, instant power-ups, innate abilities and unexpected monster encounters.</p>
+      <a class="btn btn-primary" href="bag-of-dungeon-legends/">Discover Legends →</a>
+      <a class="mobile-game-image" href="bag-of-dungeon-legends/"><img src="images/uploads/legends-1-game.webp" alt="Bag of Dungeon Legends box, booklet, character boards and cards" width="1000" height="717" loading="lazy" decoding="async"></a>
+    </div>
+  </article>
+  <article class="mobile-game mobile-game--relics">
+    <div class="wrap">
+      <h2>Legends 2: Relics</h2>
+      <p>Upgrade your adventure with a 4-in-1 expansion pack, new heroes, skills, monsters and The Lost Dungeons — a standalone five-mission solo adventure.</p>
+      <a class="btn btn-primary" href="bag-of-dungeon-legends/">Discover Legends 2 →</a>
+      <a class="mobile-game-image" href="bag-of-dungeon-legends/"><img src="images/uploads/legends-2-game.webp" alt="Bag of Dungeon Legends 2: Relics game components" width="1000" height="604" loading="lazy" decoding="async"></a>
+    </div>
+  </article>
+</div><div class="wrap desktop-feature-cards"><div class="section-head"><h2>Start your adventure</h2><p>From classic dungeon crawling to pencil-and-paper quests, our games are designed to be quick to learn, fun to replay and easy to get to the table.</p></div><div class="feature-grid"><a class="feature feature-main" href="bag-of-dungeon/"><h3>Bag of Dungeon</h3><p>A classic dungeon crawl in a bag. Explore, battle monsters, steal treasure, find the Ring of Creation and escape the Red Dragon.</p><span class="link">Discover Bag of Dungeon →</span></a><a class="feature feature-book" href="book-of-dungeon/" data-gs-cardpic="" style="background-image: linear-gradient(rgba(20, 15, 10, 0.05) 0%, rgba(18, 14, 10, 0.2) 42%, rgba(10, 8, 6, 0.88) 100%), url(&quot;images/uploads/background-book-back-pack.webp&quot;);"><h3>Book of Dungeon</h3><p>100 draw-and-play dungeons. All you need is a pencil, some courage and a willingness to meet an untimely end.</p><span class="link">Open the book →</span></a><a class="feature feature-forest" href="bag-of-dungeon-2/"><h3>BOD2: The Cursed Forest</h3><p>Leave the dungeon behind and enter the cursed forest of Calen Taur. Play alone or connect it to the original game.</p><span class="link">Enter the forest →</span></a><a class="feature feature-legends" href="bag-of-dungeon-legends/"><h3>Legends Expansions</h3><p>New heroes, encounters, powers and ancient relics that add more variety and danger to the Bag of Dungeon world.</p><span class="link">Meet the legends →</span></a><a class="feature feature-minis" href="bodfigures/"><h3>Official BOD Miniatures</h3><p>Detailed, custom-designed resin figures for the heroes, monsters and expansions of Bag of Dungeon.</p><span class="link">See the miniatures →</span></a></div></div></section>
 <section class="games"><div class="wrap"><div class="section-head"><h2>More games from Gunpowder</h2><p>Fantasy worlds, castle-smashing card games and family favourites — all with simple rules and plenty of character.</p></div><div class="games-grid">
 <a class="game-card" href="7moons/"><div class="game-media"><img src="images/7-moons-main.jpg" alt="7 Moons" width="1000" height="679"></div><div class="game-card-body"><h3>7 Moons</h3><p>Quest, trade and defend your realm in a magical open-world adventure.</p><span>Explore 7 Moons →</span></div></a>
 <a class="game-card" href="kastles-card-game/"><div class="game-media"><img src="images/kastles-main.webp" alt="Kastles" width="1000" height="673"></div><div class="game-card-body"><h3>Kastles</h3><p>Defend your castle, load the catapults and never trust your neighbours.</p><span>Storm the Kastles →</span></div></a>
 <a class="game-card" href="rabbito/"><div class="game-media"><img src="images/rabbito-main.webp" alt="Rabbito" width="1000" height="750"></div><div class="game-card-body"><h3>Rabbito</h3><p>A fun, strategic family game of carrot collecting with very pushy rabbits.</p><span>Meet Rabbito →</span></div></a>
 <a class="game-card" href="cheese/"><div class="game-media"><img src="images/cheese-main.webp" alt="Who Stole My Cheese?" width="1000" height="690"></div><div class="game-card-body"><h3>Who Stole My Cheese?</h3><p>Who's been chomping the cheddar? A fun 'Traitors'-style bluffing game for kids.</p><span>Find the cheese →</span></div></a>
-</div></div></section>
+</div><ul class="mobile-game-links" aria-label="More games">
+  <li><a href="7moons/">7 Moons <span aria-hidden="true">→</span></a></li>
+  <li><a href="kastles-card-game/">Kastles <span aria-hidden="true">→</span></a></li>
+  <li><a href="rabbito/">Rabbito <span aria-hidden="true">→</span></a></li>
+  <li><a href="cheese/">Who Stole My Cheese? <span aria-hidden="true">→</span></a></li>
+  <li><a href="bodfigures/">Official BOD Miniatures <span aria-hidden="true">→</span></a></li>
+</ul></div></section>
 <section><div class="wrap why"><div class="seal"><img src="images/designed-in-the-uk.webp" alt="Lo-fi games. Real adventures. Designed in the UK" width="500" height="500"></div><div><div class="eyebrow" style="color:#855313">Why Gunpowder?</div><h2>Designed by humans.<br>Played by people.</h2><p>We’re an independent UK board game publisher making imaginative tabletop games for families, first-time gamers and experienced adventurers alike.</p><div class="ticks"><div class="tick">✓ Quick to learn</div><div class="tick">✓ Family friendly</div><div class="tick">✓ Solo &amp; multiplayer</div><div class="tick">✓ Built for replayability</div></div></div></div></section>
 </main>
 

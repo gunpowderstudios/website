@@ -18,11 +18,14 @@
  header .wrap.nav>.brand{grid-column:1/-1;grid-row:1;width:100%;min-width:0;justify-content:center;gap:clamp(8px,3vw,16px)}
  header .wrap.nav>.brand img{width:clamp(48px,15vw,86px);height:clamp(48px,15vw,86px);flex:0 0 auto;object-fit:contain}
  header .wrap.nav>.brand span{font-size:clamp(1rem,5.2vw,2.1rem);min-width:0}
- header .wrap.nav>.brand small{font-size:clamp(.62rem,2.6vw,.9rem)}
  header .wrap.nav>button{grid-column:2;grid-row:2;align-self:start;justify-self:end;width:44px;min-height:48px}
  header .wrap.nav>nav{grid-column:1;grid-row:2;justify-self:stretch;max-width:none;min-width:0;padding:0}
  header .wrap.nav>nav.open{width:100%;margin:0;padding:0 0 8px;max-width:none;max-height:calc(100vh - 160px)}
 }
+
+/* Align the subtitle with the wordmark using proportional letter spacing. */
+header .wrap.nav>.brand span{letter-spacing:.03em}
+header .wrap.nav>.brand small{display:block;width:100%;font-size:.65em;letter-spacing:.26em;white-space:nowrap;text-align:justify;text-align-last:justify}
 
 /* Desktop: a long country name ("Shop on Amazon Netherlands") goes onto two lines inside the same button. */
 @media (min-width:1101px){header .wrap.nav>nav>a:is(.nav-cta,.pill,.shop):is(*,#_){white-space:normal;line-height:1.15;padding:4px 10px;text-align:center}}

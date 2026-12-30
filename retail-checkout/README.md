@@ -17,3 +17,7 @@
 8. PayPal integration can be added separately later.
 
 No real payments are currently enabled and no checkout credentials are stored here.
+
+## UK inclusive VAT — sandbox only
+
+`shop/basket/vat.mjs` is shared by the browser and the Worker. Games are 20% VAT inclusive. Both Book of Dungeon editions are provisionally zero-rated for this test; confirm their specific classification with the accountant before launch (HMRC distinguishes books from game boards and certain activity products). Mandatory delivery is apportioned by gross merchandise value between the applicable VAT groups; each VAT component is rounded to the nearest penny. No VAT is added to the advertised prices. The Worker calculates and saves GBP VAT values in Checkout Session and PaymentIntent metadata and displays included VAT in the basket and Stripe submit message. Stripe Tax is not enabled, and Stripe's native tax reports or receipts are NOT the VAT accounting records for this implementation; verified order records and VAT invoices/receipts must use the server-side calculation before going live. No live payments or test stock deductions.

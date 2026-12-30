@@ -4,6 +4,21 @@ import {deliveryPence} from '../shop/basket/delivery.mjs';
 const origins=new Set(['https://www.gunpowderstudios.co.uk','https://gunpowderstudios.co.uk']);
 const returnPage='https://www.gunpowderstudios.co.uk/shop/basket/';
 const maxQuantity=20;
+const podIds=new Set(['book-paper','book-hard']);
+export function parseRetailStock(raw,products=catalogue){
+  const data=JSON.parse(raw||'null');
+  if(!data||typeof data.asOf!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(data.asOf)||!data.counts||typeof data.counts!=='object'||Array.isArray(data.counts))throw new Error('Stock not configured');
+  for(const p of products){
+    if(!podIds.has(p.id)&&(!Object.hasOwn(data.counts,p.id)||!Number.isSafeInteger(data.counts[p.id])||data.counts[p.id]<0))throw new Error('Stock not configured');
+  }
+  return data.counts;
+}
+export function validateStock(items,stock){
+  for(const i of items){
+    if(!podIds.has(i.id)&&(!Number.isSafeInteger(stock[i.id])||stock[i.id]<i.quantity))throw new Error('Insufficient stock');
+  }
+}
+
 export function validateItems(items,products=catalogue){
   if(!Array.isArray(items)||!items.length||items.length>products.length)throw new Error('Choose at least one game');
   const ids=new Set();
@@ -40,6 +55,9 @@ export default {async fetch(request,env){
     const raw=await request.text();if(raw.length>4000)return response({error:'Request too large'},413);
     items=validateItems(JSON.parse(raw).items);
   }catch{return response({error:'Invalid basket'},400);}
+  let stock;
+  try{stock=parseRetailStock(env.RETAIL_STOCK_JSON);}catch{return response({error:'Stock availability not configured'},503);}
+  try{validateStock(items,stock);}catch{return response({error:'Requested quantity unavailable'},409);}
   try{
     const params=checkoutParameters(items);
     const res=await fetch('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+env.STRIPE_SECRET_KEY,'Content-Type':'application/x-www-form-urlencoded'},body:params,signal:AbortSignal.timeout(12000)});

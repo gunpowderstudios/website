@@ -2,5 +2,5 @@ name = "gunpowder-retail-checkout-test"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 [vars]
-CHECKOUT_ENABLED = "no"
-UK_TEST_SHIPPING_PENCE = ""
+CHECKOUT_ENABLED = "yes"
+UK_TEST_SHIPPING_PENCE = "0"

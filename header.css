@@ -11,12 +11,17 @@
  header .wrap.nav>nav>a:not(.nav-cta,.pill,.shop){display:none}
  header .wrap.nav>nav.open>a:not(.nav-cta,.pill,.shop){display:block;flex:1 0 100%;padding:.75rem .5rem;border-bottom:1px solid rgba(23,21,17,.12);text-align:center}
 }
-@media (max-width:639px){
- html{scroll-padding-top:136px}
- header .wrap.nav{grid-template-columns:minmax(0,1fr) auto;padding-block:8px 10px}
- header .wrap.nav>button{grid-column:2}
- header .wrap.nav>nav{grid-column:1/-1;grid-row:2;max-width:none;padding-top:6px}
- header .wrap.nav>nav.open{max-width:none;max-height:calc(100vh - 80px)}
+/* Mobile: give the logo its own full-width row, with the shops and menu below. */
+@media (max-width:720px){
+ html{scroll-padding-top:164px}
+ header .wrap.nav{grid-template-columns:minmax(0,1fr) 44px;column-gap:8px;row-gap:10px;padding-block:10px}
+ header .wrap.nav>.brand{grid-column:1/-1;grid-row:1;width:100%;min-width:0;justify-content:center;gap:clamp(8px,3vw,16px)}
+ header .wrap.nav>.brand img{width:clamp(48px,15vw,86px);height:clamp(48px,15vw,86px);flex:0 0 auto;object-fit:contain}
+ header .wrap.nav>.brand span{font-size:clamp(1rem,5.2vw,2.1rem);min-width:0}
+ header .wrap.nav>.brand small{font-size:clamp(.62rem,2.6vw,.9rem)}
+ header .wrap.nav>button{grid-column:2;grid-row:2;align-self:start;justify-self:end;width:44px;min-height:48px}
+ header .wrap.nav>nav{grid-column:1;grid-row:2;justify-self:stretch;max-width:none;min-width:0;padding:0}
+ header .wrap.nav>nav.open{width:100%;margin:0;padding:0 0 8px;max-width:none;max-height:calc(100vh - 160px)}
 }
 
 /* Desktop: a long country name ("Shop on Amazon Netherlands") goes onto two lines inside the same button. */

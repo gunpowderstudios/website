@@ -1,5 +1,6 @@
 // Retail basket preview. No dependencies and no connection to Box Packer.
 import {deliveryPence,FREE_DELIVERY_THRESHOLD,UK_DELIVERY_PENCE} from './delivery.mjs?v=1';
+import {vatSummary} from './vat.mjs?v=1';
 const STORAGE_KEY='gs-retail-basket-v1';
 export const MAX_QUANTITY=20;
 export const money=p=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(p/100);
@@ -62,6 +63,7 @@ async function start(){
     const delivery=deliveryPence(subtotal);
     el('delivery').textContent=count?(delivery?money(delivery):'Free'):'—';
     el('order-total').textContent=money(subtotal+delivery);
+    el('included-vat').textContent=money(vatSummary(items,delivery).vat);
     el('delivery-note').textContent=!count?'UK delivery '+money(UK_DELIVERY_PENCE)+'; free on orders of '+money(FREE_DELIVERY_THRESHOLD)+' or more.':delivery?'Add '+money(FREE_DELIVERY_THRESHOLD-subtotal)+' for free UK delivery.':'Your order qualifies for free UK delivery.';
     rows.innerHTML=items.length?items.map(p=>'<div class="basket-row"><img src="'+escapeText(url(p.image))+'" alt="" loading="lazy"><div class="item-info"><div class="item-head"><strong>'+escapeText(p.name)+'</strong><strong class="line-total">'+money(p.total)+'</strong></div><div class="item-controls"><div class="quantity"><button type="button" data-cart-id="'+escapeText(p.id)+'" data-delta="-1" aria-label="Decrease '+escapeText(p.name)+' quantity">−</button><span aria-label="Quantity">'+p.quantity+'</span><button type="button" data-cart-id="'+escapeText(p.id)+'" data-delta="1" aria-label="Increase '+escapeText(p.name)+' quantity"'+(p.quantity>=MAX_QUANTITY?' disabled':'')+'>+</button></div><button class="remove" type="button" data-cart-id="'+escapeText(p.id)+'" data-remove="true" aria-label="Remove '+escapeText(p.name)+'">Remove</button></div></div></div>').join(''):'<p class="empty">Your basket is empty. Add a game to get started.</p>';
     checkout.disabled=!CHECKOUT_ENDPOINT||!count||sending;

@@ -1,6 +1,7 @@
 // Standalone Stripe Checkout test-mode Worker. No Box Packer or live payment credentials.
 import catalogue from '../shop/basket/catalogue.json';
 import {deliveryPence} from '../shop/basket/delivery.mjs';
+import {vatSummary,vatRate} from '../shop/basket/vat.mjs';
 const origins=new Set(['https://www.gunpowderstudios.co.uk','https://gunpowderstudios.co.uk']);
 const returnPage='https://www.gunpowderstudios.co.uk/shop/basket/';
 const maxQuantity=20;
@@ -32,6 +33,13 @@ export function checkoutParameters(items){
   const subtotal=items.reduce((sum,i)=>sum+i.price*i.quantity,0);
   const shippingPence=deliveryPence(subtotal);
   const p=new URLSearchParams({mode:'payment',success_url:returnPage+'?checkout=returned',cancel_url:returnPage+'?checkout=cancelled','shipping_address_collection[allowed_countries][0]':'GB','shipping_options[0][shipping_rate_data][type]':'fixed_amount','shipping_options[0][shipping_rate_data][display_name]':shippingPence===0?'Free UK delivery (test)':'UK delivery (test)','shipping_options[0][shipping_rate_data][fixed_amount][amount]':String(shippingPence),'shipping_options[0][shipping_rate_data][fixed_amount][currency]':'gbp','payment_method_types[0]':'card'});
+  const tax=vatSummary(items,shippingPence);
+  const metadata={vat_scheme:'uk_inclusive_preview_v1',vat_20_goods_gross_pence:tax.standardGoods,vat_0_goods_gross_pence:tax.zeroGoods,vat_20_delivery_gross_pence:tax.standardDelivery,vat_0_delivery_gross_pence:tax.zeroDelivery,vat_goods_pence:tax.goodsVat,vat_delivery_pence:tax.deliveryVat,vat_included_pence:tax.vat,order_total_gbp_pence:tax.total,net_gbp_pence:tax.net};
+  for(const [key,value] of Object.entries(metadata)){
+    p.set('metadata['+key+']',String(value));
+    p.set('payment_intent_data[metadata]['+key+']',String(value));
+  }
+  p.set('custom_text[submit][message]','UK VAT included in the GBP order total: £'+(tax.vat/100).toFixed(2)+'. Test checkout only.');
   items.forEach((i,n)=>{
     const prefix='line_items['+n+']';
     p.set(prefix+'[quantity]',String(i.quantity));
@@ -39,6 +47,7 @@ export function checkoutParameters(items){
     p.set(prefix+'[price_data][unit_amount]',String(i.price));
     p.set(prefix+'[price_data][product_data][name]',i.name);
     p.set(prefix+'[price_data][product_data][metadata][sku]',i.id);
+    p.set(prefix+'[price_data][product_data][metadata][uk_vat_rate]',String(vatRate(i.id)));
   });
   return p;
 }

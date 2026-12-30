@@ -2,6 +2,7 @@
 import {deliveryPence,FREE_DELIVERY_THRESHOLD,UK_DELIVERY_PENCE} from './delivery.mjs?v=1';
 import {vatSummary} from './vat.mjs?v=1';
 const STORAGE_KEY='gs-retail-basket-v1';
+const PENDING_KEY='gs-retail-pending-v1';
 export const MAX_QUANTITY=20;
 export const money=p=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(p/100);
 export function normalizeCart(data,products){
@@ -82,7 +83,47 @@ async function start(){
   const params=new URLSearchParams(location.search),add=params.get('add');
   if(add&&products.some(p=>p.id===add)){change(add,(cart[add]||0)+1,true);params.delete('add');history.replaceState(null,'',location.pathname+(params.size?'?'+params.toString():'')+location.hash);}
   if(params.get('checkout')==='cancelled')message.textContent='Checkout cancelled. Your basket is saved; no money has been taken.';
-  if(params.get('checkout')==='returned')message.textContent='Returned from Stripe test checkout. Verify the test payment in your Stripe dashboard; no real money has been taken.';
+  if(params.get('checkout')==='returned'){
+    const sid=params.get('session_id');
+    message.textContent='Verifying your test payment with Stripe…';
+    if(sid){
+      sending=true;
+      // Strip the session ID from the address and retain it only in this tab for refresh/retry.
+      try{sessionStorage.setItem('gs-retail-return-v1',sid)}catch{}
+      params.delete('session_id');history.replaceState(null,'',location.pathname+'?'+params.toString()+location.hash);
+    }
+    let sessionId=sid;
+    try{sessionId=sessionId||sessionStorage.getItem('gs-retail-return-v1')}catch{}
+    async function confirmOrder(){
+      if(!sessionId){message.textContent='Unable to verify this test payment. Check your Stripe dashboard.';return;}
+      sending=true;render();
+      try{
+        const response=await fetch(CHECKOUT_ENDPOINT.replace(/\/checkout$/,'/order-status'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId})});
+        const order=await response.json();
+        if(!response.ok)throw new Error('Verification unavailable');
+        if(order.status!=='paid'){message.textContent='Stripe has not confirmed this test payment. Your basket is saved. Refresh to check again.';return;}
+        const panel=el('order-confirmation');
+        panel.hidden=false;
+        el('order-reference').textContent=order.reference;
+        el('confirmed-items').replaceChildren(...order.items.map(i=>{const li=document.createElement('li');li.textContent=i.quantity+' × '+i.name+' — '+money(i.price*i.quantity);return li;}));
+        el('confirmed-delivery').textContent=money(order.shipping);
+        el('confirmed-total').textContent=money(order.total);
+        el('confirmed-vat').textContent=money(order.vat);
+        message.textContent='Test payment verified. No real money was taken.';
+        try{
+          const pending=JSON.parse(sessionStorage.getItem(PENDING_KEY)||'null');
+          const now=cartSummary(load(),products).items.map(i=>[i.id,i.quantity]);
+          if(pending?.sessionId===sessionId&&JSON.stringify(now)===JSON.stringify(pending.items)){
+            cart={};save();
+          }
+          if(pending?.sessionId===sessionId)sessionStorage.removeItem(PENDING_KEY);
+        }catch{}
+        panel.scrollIntoView({block:'start'});
+      }catch{message.textContent='Could not verify your test payment. Your basket is saved. Refresh to retry or check Stripe.';}
+      finally{sending=false;render();}
+    }
+    confirmOrder();
+  }
   if(CHECKOUT_ENDPOINT){checkout.textContent='Test checkout with Stripe';if(!params.has('checkout'))message.textContent='Stripe test mode — no real money will be taken.';}
   checkout.addEventListener('click',async()=>{
     if(!CHECKOUT_ENDPOINT||sending)return;
@@ -92,6 +133,8 @@ async function start(){
       const response=await fetch(CHECKOUT_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:items.map(p=>({id:p.id,quantity:p.quantity}))})});
       const data=await response.json();if(response.status===409){message.textContent='One or more games are unavailable in the requested quantity. Please reduce the quantity or contact us.';sending=false;render();return;}if(!response.ok)throw new Error(data.error||'Checkout unavailable');
       const target=new URL(data.url);if(target.protocol!=='https:'||target.hostname!=='checkout.stripe.com')throw new Error('Invalid checkout link');
+      if(typeof data.sessionId!=='string'||!/^cs_test_[A-Za-z0-9]{20,200}$/.test(data.sessionId))throw new Error('Invalid session');
+      try{sessionStorage.setItem(PENDING_KEY,JSON.stringify({sessionId:data.sessionId,items:items.map(i=>[i.id,i.quantity])}));}catch{}
       location.assign(target.href);
     }catch{message.textContent='Could not start checkout. Please try again later.';sending=false;render();}
   });

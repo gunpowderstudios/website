@@ -27,7 +27,7 @@ async function readWebhook(request){
   try{for(;;){const {done,value}=await reader.read();if(done)break;length+=value.length;if(length>MAX_WEBHOOK_BYTES){await reader.cancel();throw new Error('Large request');}chunks.push(value);}}
   finally{reader.releaseLock();}
   const bytes=new Uint8Array(length);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
-  return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+  return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
 }
 export function orderEmail(order,kind,sessionId){
   const lines=order.items.map(i=>i.quantity+' × '+i.name+' — '+gbp(i.price*i.quantity));

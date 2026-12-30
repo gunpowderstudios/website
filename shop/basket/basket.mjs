@@ -88,7 +88,7 @@ async function start(){
     sending=true;render();message.textContent='Preparing secure test checkout…';
     try{
       const response=await fetch(CHECKOUT_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:items.map(p=>({id:p.id,quantity:p.quantity}))})});
-      const data=await response.json();if(!response.ok)throw new Error(data.error||'Checkout unavailable');
+      const data=await response.json();if(response.status===409){message.textContent='One or more games are unavailable in the requested quantity. Please reduce the quantity or contact us.';sending=false;render();return;}if(!response.ok)throw new Error(data.error||'Checkout unavailable');
       const target=new URL(data.url);if(target.protocol!=='https:'||target.hostname!=='checkout.stripe.com')throw new Error('Invalid checkout link');
       location.assign(target.href);
     }catch{message.textContent='Could not start checkout. Please try again later.';sending=false;render();}

@@ -1,0 +1,19 @@
+name = "gunpowder-retail-checkout-live"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+CHECKOUT_ENABLED = "no"
+LIVE_LAUNCH_APPROVED = "no"
+ORDER_EMAILS_ENABLED = "no"
+
+# Confirm namespace is unused in this Cloudflare account before deployment.
+[[ratelimits]]
+name = "RETAIL_RATE_LIMITER"
+namespace_id = "62813341"
+  [ratelimits.simple]
+  limit = 15
+  period = 60
+
+# Add LIVE_RETAIL_ORDERS_DB binding to a new database with orders-schema.sql applied.
+# Never bind the sandbox database or commit credentials.

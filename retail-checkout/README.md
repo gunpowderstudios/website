@@ -9,7 +9,7 @@
 
 1. Create a **separate** Cloudflare Worker connected to this repository, with this directory as the Wrangler project, and deploy only the test version.
 2. In Cloudflare's Worker secrets, set `STRIPE_SECRET_KEY` to a Stripe **test** key with Checkout Session creation permissions. Do not commit credentials.
-3. Set `UK_TEST_SHIPPING_PENCE` to a deliberately chosen test figure and `CHECKOUT_ENABLED=yes` in the Worker settings. Test mode is enforced by the key prefix.
+3. Set `CHECKOUT_ENABLED=yes` in the Worker settings. UK retail delivery is £3.99 per order, free at a merchandise subtotal of £50 or more; `shop/basket/delivery.mjs` defines the common policy. Test mode is enforced by the key prefix.
 4. Set `CHECKOUT_ENDPOINT` in `shop/basket/basket.mjs` to the deployed Worker's HTTPS URL ending in `/checkout`; bump the HTML module version when deploying.
 5. Test several quantities, cancellation, successful test payment and invalid SKU/quantity. Stripe computes totals using the server-side catalogue, not prices sent by the client.
 6. Add rate limiting at the Worker endpoint before making it publicly usable. Restrict CORS to the production website.

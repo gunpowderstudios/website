@@ -1,0 +1,82 @@
+[
+  {
+    "id": "bod",
+    "name": "Bag of Dungeon",
+    "price": 4499,
+    "image": "images/uploads/bag-of-dungeon.webp",
+    "href": "bag-of-dungeon/",
+    "description": "A dungeon crawler in a bag."
+  },
+  {
+    "id": "bod2",
+    "name": "Bag of Dungeon 2",
+    "price": 4499,
+    "image": "images/uploads/bag-of-dungeon-the-cursed-forest.webp",
+    "href": "bag-of-dungeon-2/",
+    "description": "The Cursed Forest."
+  },
+  {
+    "id": "legends",
+    "name": "Legends",
+    "price": 1999,
+    "image": "images/legends-box.webp",
+    "href": "bag-of-dungeon-legends/",
+    "description": "Character expansion."
+  },
+  {
+    "id": "legends2",
+    "name": "Legends 2: Relics",
+    "price": 2999,
+    "image": "images/legends-2-box.webp",
+    "href": "bag-of-dungeon-legends/",
+    "description": "A four-in-one adventure pack."
+  },
+  {
+    "id": "7moons",
+    "name": "7 Moons Deluxe",
+    "price": 2999,
+    "image": "images/uploads/7-moons-board-game.webp",
+    "href": "7moons/",
+    "description": "Build, trade and defend the kingdom."
+  },
+  {
+    "id": "rabbito",
+    "name": "Rabbito",
+    "price": 2999,
+    "image": "images/uploads/rabbito-board-game-for-pushy-rabbits.webp",
+    "href": "rabbito/",
+    "description": "A game for very pushy rabbits."
+  },
+  {
+    "id": "cheese",
+    "name": "Who Stole My Cheese?",
+    "price": 1699,
+    "image": "images/uploads/who-stole-my-cheese-board-game.webp",
+    "href": "cheese/",
+    "description": "A family bluffing game."
+  },
+  {
+    "id": "kastles",
+    "name": "Kastles",
+    "price": 1499,
+    "image": "images/uploads/kastles-card-game-box-and-cards.webp",
+    "href": "kastles-card-game/",
+    "description": "Crush thy neighbour!"
+  },
+  {
+    "id": "book-paper",
+    "name": "Book of Dungeon · Paperback",
+    "price": 1499,
+    "image": "images/uploads/book-of-dungeon-now-in-paperback-and-hardback.webp",
+    "href": "book-of-dungeon/",
+    "description": "100 deadly dungeons to draw and explore."
+  },
+  {
+    "id": "book-hard",
+    "name": "Book of Dungeon · Hardback",
+    "price": 1999,
+    "image": "images/uploads/book-of-dungeon-now-in-paperback-and-hardback.webp",
+    "href": "book-of-dungeon/",
+    "description": "The BIG hardback edition."
+  }
+]

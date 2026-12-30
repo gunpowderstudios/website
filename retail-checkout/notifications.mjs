@@ -1,6 +1,7 @@
 // Stripe webhook and private test order ledger. Never handles live payments.
 const MAX_WEBHOOK_BYTES=256000;
-const EMAIL_RETRY_WINDOW=23*60*60*1000;
+// Brevo retains idempotency keys for 15 minutes; leave time for network latency.
+const EMAIL_RETRY_WINDOW=14*60*1000;
 const sessionPattern=/^cs_test_[A-Za-z0-9]{20,200}$/;
 const reply=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
 const gbp=p=>'£'+(p/100).toFixed(2);
@@ -42,20 +43,27 @@ async function recordPaidOrder(db,session,order){
   if(!saved||saved.order_reference!==order.reference)throw new Error('Order conflict');
   return JSON.parse(saved.order_json);
 }
+async function brevoIdempotencyKey(sessionId,kind){
+  // Stable, random-looking UUID per message (not regenerated on retries).
+  const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('gs-retail-brevo-test/'+sessionId+'/'+kind))).slice(0,16);
+  bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+  const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
 async function deliverEmail(env,db,order,kind,sessionId){
   const at=Date.now();
   await db.prepare('INSERT INTO retail_email_delivery (session_id,kind,first_attempt_at) VALUES (?,?,?) ON CONFLICT(session_id,kind) DO NOTHING').bind(sessionId,kind,at).run();
   const row=await db.prepare('SELECT first_attempt_at,provider_id FROM retail_email_delivery WHERE session_id=? AND kind=?').bind(sessionId,kind).first();
   if(!row)throw new Error('Missing delivery record');
   if(row.provider_id)return;
-  // Don't resend after the provider's 24-hour deduplication guarantee expires.
+  // Don't resend once Brevo's 15-minute deduplication window is close to expiry.
   if(at-Number(row.first_attempt_at)>EMAIL_RETRY_WINDOW)throw new Error('Manual delivery reconciliation required');
   // Deliberately redirect BOTH sandbox messages to the confirmed staff test inbox.
   const email=orderEmail(order,kind,sessionId);
-  const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'gs-test/'+sessionId+'/'+kind},body:JSON.stringify({from:env.ORDER_EMAIL_FROM,to:[env.ORDER_EMAIL_TO],subject:email.subject,text:email.text}),signal:AbortSignal.timeout(10000)});
+  const r=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':env.BREVO_API_KEY,'Accept':'application/json','Content-Type':'application/json'},body:JSON.stringify({sender:{email:env.ORDER_EMAIL_FROM,name:'Gunpowder Studios'},to:[{email:env.ORDER_EMAIL_TO}],subject:email.subject,textContent:email.text,headers:{idempotencyKey:await brevoIdempotencyKey(sessionId,kind)},tags:['retail-sandbox',kind]}),signal:AbortSignal.timeout(10000)});
   if(!r.ok)throw new Error('Email provider error');
-  const payload=await r.json();if(typeof payload.id!=='string'||!payload.id)throw new Error('Email provider response unavailable');
-  await db.prepare('UPDATE retail_email_delivery SET provider_id=?,accepted_at=? WHERE session_id=? AND kind=?').bind(payload.id,Date.now(),sessionId,kind).run();
+  const payload=await r.json();if(typeof payload.messageId!=='string'||!payload.messageId)throw new Error('Email provider response unavailable');
+  await db.prepare('UPDATE retail_email_delivery SET provider_id=?,accepted_at=? WHERE session_id=? AND kind=?').bind(payload.messageId,Date.now(),sessionId,kind).run();
 }
 
 export async function handleStripeWebhook(request,env,verifiedOrder){
@@ -78,7 +86,7 @@ export async function handleStripeWebhook(request,env,verifiedOrder){
     const saved=await recordPaidOrder(env.RETAIL_ORDERS_DB,session,order);
     // Disabled by default; recorded orders can be replayed from Stripe after setup.
     if(env.ORDER_EMAILS_ENABLED!=='yes')return reply({recorded:true,emails:'disabled'});
-    if(!env.RESEND_API_KEY||!env.ORDER_EMAIL_FROM||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(env.ORDER_EMAIL_TO||''))return reply({error:'Email settings incomplete'},503);
+    if(!env.BREVO_API_KEY||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(env.ORDER_EMAIL_FROM||'')||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(env.ORDER_EMAIL_TO||''))return reply({error:'Email settings incomplete'},503);
     await Promise.all(['customer','staff'].map(kind=>deliverEmail(env,env.RETAIL_ORDERS_DB,saved,kind,session.id)));
     return reply({recorded:true,emails:'accepted'});
   }catch{return reply({error:'Order processing must be retried or reviewed'},503);}

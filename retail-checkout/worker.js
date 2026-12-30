@@ -1,5 +1,6 @@
 // Standalone Stripe Checkout test-mode Worker. No Box Packer or live payment credentials.
 import {handleStripeWebhook} from './notifications.mjs';
+import {inventoryEnabled,reserveInventory,attachSession} from './inventory.mjs';
 import catalogue from '../shop/basket/catalogue.json';
 import {deliveryPence} from '../shop/basket/delivery.mjs';
 import {vatSummary,vatRate} from '../shop/basket/vat.mjs';
@@ -100,12 +101,20 @@ export default {async fetch(request,env){
   let stock;
   try{stock=parseRetailStock(env.RETAIL_STOCK_JSON);}catch{return response({error:'Stock availability not configured'},503);}
   try{validateStock(items,stock);}catch{return response({error:'Requested quantity unavailable'},409);}
+  const params=checkoutParameters(items);
+  let reservation;
+  if(inventoryEnabled(env)){
+    if(!env.RETAIL_ORDERS_DB)return response({error:'Stock service unavailable'},503);
+    try{reservation=await reserveInventory(env.RETAIL_ORDERS_DB,stock,params);}
+    catch(e){return String(e?.message).includes('Insufficient inventory')?response({error:'Requested quantity unavailable'},409):response({error:'Stock service unavailable'},503);}
+  }
   try{
-    const params=checkoutParameters(items);
-    const res=await fetch('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+env.STRIPE_SECRET_KEY,'Content-Type':'application/x-www-form-urlencoded'},body:params,signal:AbortSignal.timeout(12000)});
+    const res=await fetch('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+env.STRIPE_SECRET_KEY,'Content-Type':'application/x-www-form-urlencoded',...(reservation?{'Idempotency-Key':reservation}:{})},body:params,signal:AbortSignal.timeout(12000)});
     const body=await res.json();if(!res.ok||typeof body.url!=='string')return response({error:'Stripe checkout unavailable'},502);
     const dest=new URL(body.url);if(dest.protocol!=='https:'||dest.hostname!=='checkout.stripe.com')return response({error:'Stripe checkout unavailable'},502);
     if(typeof body.id!=='string'||!/^cs_test_[A-Za-z0-9]{20,200}$/.test(body.id))return response({error:'Stripe checkout unavailable'},502);
+    if(reservation)await attachSession(env.RETAIL_ORDERS_DB,reservation,body.id);
     return response({url:dest.href,sessionId:body.id});
   }catch{return response({error:'Stripe checkout unavailable'},502);}
 }};
+

@@ -1,7 +1,7 @@
 // Run with Node 24+: node retail-checkout/notification-test.mjs
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const source='const catalogue = '+read('../shop/basket/catalogue.json')+';\n'+read('../shop/basket/delivery.mjs').replaceAll('export ','')+'\n'+read('../shop/basket/vat.mjs').replaceAll('export ','')+'\n'+read('./notifications.mjs').replaceAll('export ','')+'\n'+read('./worker.js').replace(/^import .*\n/gm,'')+'\nexport {handleStripeWebhook};';
+const source='const catalogue = '+read('../shop/basket/catalogue.json')+';\n'+read('../shop/basket/delivery.mjs').replaceAll('export ','')+'\n'+read('../shop/basket/vat.mjs').replaceAll('export ','')+'\n'+read('./inventory.mjs').replaceAll('export ','')+'\n'+read('./notifications.mjs').replace(/^import .*\n/gm,'').replaceAll('export ','')+'\n'+read('./worker.js').replace(/^import .*\n/gm,'')+'\nexport {handleStripeWebhook};';
 const {validateItems,checkoutParameters,verifiedOrder,handleStripeWebhook}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 
 import assert from 'node:assert/strict';
@@ -44,3 +44,4 @@ assert.equal(calls.length,3);assert.equal(calls[2].key,priorKey);
 engine.prepare('UPDATE retail_email_delivery SET provider_id=NULL,first_attempt_at=? WHERE session_id=? AND kind=?').run(Date.now()-15*60*1000,id,priorKind);
 assert.equal((await handleStripeWebhook(await request(event),env,verifiedOrder)).status,503);assert.equal(calls.length,3);
 console.log('PASS: signed, forged, expired, live, unpaid, disabled email, paid email, duplicate webhook, real SQLite ledger; mocked email provider');
+

@@ -4,3 +4,5 @@ compatibility_date = "2026-12-01"
 [vars]
 CHECKOUT_ENABLED = "yes"
 ORDER_EMAILS_ENABLED = "no"
+
+RETAIL_INVENTORY_ENABLED = "no"

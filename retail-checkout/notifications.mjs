@@ -1,4 +1,5 @@
 // Stripe webhook and private test order ledger. Never handles live payments.
+import {inventoryMarker,settleInventory} from "./inventory.mjs";
 const MAX_WEBHOOK_BYTES=256000;
 // Brevo retains idempotency keys for 15 minutes; leave time for network latency.
 const EMAIL_RETRY_WINDOW=14*60*1000;
@@ -34,7 +35,7 @@ export function orderEmail(order,kind,sessionId){
   const lines=order.items.map(i=>i.quantity+' × '+i.name+' — '+gbp(i.price*i.quantity));
   const summary=['Order reference: '+order.reference,'',...lines,'','Items: '+gbp(order.subtotal),'UK delivery: '+gbp(order.shipping),'Total: '+gbp(order.total),'Of which VAT (included): '+gbp(order.vat)];
   if(kind==='customer')return{subject:'[TEST] Gunpowder Studios order '+order.reference,text:['Thank you for your test order!','Stripe has confirmed the test payment. No real money has been taken and no games will be dispatched.','',...summary,'','This is a sandbox confirmation, not a VAT invoice.','Gunpowder Studios Ltd'].join('\n')};
-  if(kind==='staff')return{subject:'[TEST] New Gunpowder Studios retail order '+order.reference,text:['A retail sandbox payment has been verified. Do not dispatch or deduct stock.','',...summary,'','View securely in Stripe test mode:','https://dashboard.stripe.com/test/payments','','Search Stripe for the order reference above. Customer and delivery details remain in Stripe.'].join('\n')};
+  if(kind==='staff')return{subject:'[TEST] New Gunpowder Studios retail order '+order.reference,text:['A retail sandbox payment has been verified. Do not dispatch or change real stock.','',...summary,'','View securely in Stripe test mode:','https://dashboard.stripe.com/test/payments','','Search Stripe for the order reference above. Customer and delivery details remain in Stripe.'].join('\n')};
   throw new Error('Unknown email');
 }
 async function recordPaidOrder(db,session,order){
@@ -74,15 +75,22 @@ export async function handleStripeWebhook(request,env,verifiedOrder){
     if(!await verifyStripeSignature(raw,request.headers.get('Stripe-Signature'),env.STRIPE_WEBHOOK_SECRET))return reply({error:'Invalid signature'},400);
     event=JSON.parse(raw);
   }catch{return reply({error:'Invalid webhook'},400);}
-  if(event.livemode!==false||!['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type))return reply({ignored:true});
+  if(event.livemode!==false||!['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.expired'].includes(event.type))return reply({ignored:true});
   const object=event.data?.object;
   if(object?.metadata?.order_channel!=='gunpowder_retail_test_v1'||!sessionPattern.test(object.id||''))return reply({ignored:true});
   try{
     const res=await fetch('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(object.id),{headers:{Authorization:'Bearer '+env.STRIPE_SECRET_KEY},signal:AbortSignal.timeout(12000)});
     if(!res.ok)throw new Error('Stripe session unavailable');
     const session=await res.json();if(session.id!==object.id)throw new Error('Stripe session mismatch');
+    const reserved=session.metadata?.inventory_mode===inventoryMarker;
+    if(event.type==='checkout.session.expired'){
+      if(!reserved)return reply({ignored:true});
+      await settleInventory(env.RETAIL_ORDERS_DB,session,'released');
+      return reply({released:true});
+    }
     const order=verifiedOrder(session);
     if(order.status!=='paid')return reply({ignored:true});
+    if(reserved)await settleInventory(env.RETAIL_ORDERS_DB,session,'paid');
     const saved=await recordPaidOrder(env.RETAIL_ORDERS_DB,session,order);
     // Disabled by default; recorded orders can be replayed from Stripe after setup.
     if(env.ORDER_EMAILS_ENABLED!=='yes')return reply({recorded:true,emails:'disabled'});
@@ -91,3 +99,4 @@ export async function handleStripeWebhook(request,env,verifiedOrder){
     return reply({recorded:true,emails:'accepted'});
   }catch{return reply({error:'Order processing must be retried or reviewed'},503);}
 }
+

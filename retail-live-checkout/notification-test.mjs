@@ -1,7 +1,7 @@
 // Run with Node 24+: node retail-checkout/notification-test.mjs
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const source='const catalogue = '+read('../shop/basket/catalogue.json')+';\n'+read('../shop/basket/delivery.mjs').replaceAll('export ','')+'\n'+read('../shop/basket/vat.mjs').replaceAll('export ','')+'\n'+read('./notifications.mjs').replaceAll('export ','')+'\n'+read('./worker.js').replace(/^import .*\n/gm,'')+'\nexport {handleStripeWebhook};';
+const source='const catalogue = '+read('../shop/basket/catalogue.json')+';\n'+read('../shop/basket/delivery.mjs').replaceAll('export ','')+'\n'+read('../shop/retail/delivery.mjs').replaceAll('export ','')+'\n'+read('../shop/basket/vat.mjs').replaceAll('export ','')+'\n'+read('./notifications.mjs').replaceAll('export ','')+'\n'+read('./worker.js').replace(/^import .*\n/gm,'')+'\nexport {handleStripeWebhook};';
 const {validateItems,checkoutParameters,verifiedOrder,handleStripeWebhook}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 
 import assert from 'node:assert/strict';

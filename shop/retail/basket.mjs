@@ -135,12 +135,18 @@ async function start(){
     try{
       if(!retryAttempt||retryAttempt.fingerprint!==fingerprint)retryAttempt={fingerprint,id:crypto.randomUUID()};
       const response=await fetch(CHECKOUT_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:lines,requestId:retryAttempt.id})});
-      const data=await response.json();if(response.status===409){message.textContent='One or more games are unavailable in the requested quantity. Please reduce the quantity or contact us.';sending=false;render();return;}if(!response.ok)throw new Error(data.error||'Checkout unavailable');
-      const target=new URL(data.url);if(target.protocol!=='https:'||target.hostname!=='checkout.stripe.com')throw new Error('Invalid checkout link');
-      if(typeof data.sessionId!=='string'||!/^cs_live_[A-Za-z0-9]{20,200}$/.test(data.sessionId))throw new Error('Invalid session');
+      let data;try{data=await response.json();}catch{message.textContent='Could not start checkout (reference: RESPONSE-'+response.status+'). Please contact us.';sending=false;render();return;}
+      if(!response.ok){
+        const reasons={'Not allowed':'ORIGIN','Checkout unavailable':'SERVICE','Checkout not open yet':'CONFIG','Too many requests; please try again shortly':'LIMIT','Invalid request':'REQUEST','Invalid basket':'BASKET','Stock availability not configured':'STOCK','Requested quantity unavailable':'QUANTITY','Stripe checkout unavailable':'PAYMENT'};
+        const reason=Object.hasOwn(reasons,data?.error)?reasons[data.error]:'HTTP';
+        message.textContent=response.status===409?'One or more games are unavailable in the requested quantity. Please reduce the quantity or contact us.':'Could not start checkout (reference: '+reason+'-'+response.status+'). Please try again later.';
+        sending=false;render();return;
+      }
+      const target=new URL(data.url);if(target.protocol!=='https:'||target.hostname!=='checkout.stripe.com')throw new Error('LINK');
+      if(typeof data.sessionId!=='string'||!/^cs_live_[A-Za-z0-9]{20,200}$/.test(data.sessionId))throw new Error('SESSION');
       try{sessionStorage.setItem(PENDING_KEY,JSON.stringify({sessionId:data.sessionId,items:items.map(i=>[i.id,i.quantity])}));}catch{}
       location.assign(target.href);
-    }catch{message.textContent='Could not start checkout. Please try again later.';sending=false;render();}
+    }catch(error){const code=error?.message==='LINK'?'LINK':error?.message==='SESSION'?'SESSION':'CONNECTION';message.textContent='Could not start checkout (reference: '+code+'). Please try again later.';sending=false;render();}
   });
   render();
 }

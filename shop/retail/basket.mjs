@@ -25,6 +25,7 @@ export function cartSummary(cart,products){
   return {items,count:items.reduce((s,p)=>s+p.quantity,0),subtotal:items.reduce((s,p)=>s+p.total,0)};
 }
 // Owner-approved live test; public shop navigation stays unchanged until verified.
+const CHECKOUT_ENABLED=false; // Temporary shipping review; keep order-status verification available.
 const CHECKOUT_ENDPOINT='https://gunpowder-retail-checkout-live.tim-c02.workers.dev/checkout';
 const escapeText=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function start(){
@@ -67,7 +68,7 @@ async function start(){
     el('included-vat').textContent=money(vatSummary(items,delivery).vat);
     el('delivery-note').textContent=RETAIL_DELIVERY_NOTE;
     rows.innerHTML=items.length?items.map(p=>'<div class="basket-row"><img src="'+escapeText(url(p.image))+'" alt="" loading="lazy"><div class="item-info"><div class="item-head"><strong>'+escapeText(p.name)+'</strong><strong class="line-total">'+money(p.total)+'</strong></div><div class="item-controls"><div class="quantity"><button type="button" data-cart-id="'+escapeText(p.id)+'" data-delta="-1" aria-label="Decrease '+escapeText(p.name)+' quantity">−</button><span aria-label="Quantity">'+p.quantity+'</span><button type="button" data-cart-id="'+escapeText(p.id)+'" data-delta="1" aria-label="Increase '+escapeText(p.name)+' quantity"'+(p.quantity>=MAX_QUANTITY?' disabled':'')+'>+</button></div><button class="remove" type="button" data-cart-id="'+escapeText(p.id)+'" data-remove="true" aria-label="Remove '+escapeText(p.name)+'">Remove</button></div></div></div>').join(''):'<p class="empty">Your basket is empty. Add a game to get started.</p>';
-    checkout.disabled=!CHECKOUT_ENDPOINT||!count||sending;
+    checkout.disabled=!CHECKOUT_ENABLED||!CHECKOUT_ENDPOINT||!count||sending;
     updateAddButtons();
     if(focusKey){
       const controls=[...rows.querySelectorAll('button')];
@@ -124,10 +125,10 @@ async function start(){
     }
     confirmOrder();
   }
-  if(CHECKOUT_ENDPOINT){el('shop-notice').hidden=true;checkout.textContent='Checkout with Stripe';if(!params.has('checkout'))message.textContent='Secure checkout in GBP via Stripe.';}
+  if(CHECKOUT_ENABLED&&CHECKOUT_ENDPOINT){el('shop-notice').hidden=true;checkout.textContent='Checkout with Stripe';if(!params.has('checkout'))message.textContent='Secure checkout in GBP via Stripe.';}
   let retryAttempt=null;
   checkout.addEventListener('click',async()=>{
-    if(!CHECKOUT_ENDPOINT||sending)return;
+    if(!CHECKOUT_ENABLED||!CHECKOUT_ENDPOINT||sending)return;
     const {items,count}=cartSummary(cart,products);if(!count)return;
     sending=true;render();message.textContent='Preparing secure checkout…';
     const lines=items.map(p=>({id:p.id,quantity:p.quantity}));

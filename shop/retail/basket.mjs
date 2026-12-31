@@ -24,8 +24,8 @@ export function cartSummary(cart,products){
   const items=products.filter(p=>clean[p.id]).map(p=>({...p,quantity:clean[p.id],total:p.price*clean[p.id]}));
   return {items,count:items.reduce((s,p)=>s+p.quantity,0),subtotal:items.reduce((s,p)=>s+p.total,0)};
 }
-// Intentionally blank until the live Worker is verified and the shop launch is approved.
-const CHECKOUT_ENDPOINT='';
+// Owner-approved live test; public shop navigation stays unchanged until verified.
+const CHECKOUT_ENDPOINT='https://gunpowder-retail-checkout-live.tim-c02.workers.dev/checkout';
 const escapeText=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function start(){
   const el=id=>document.getElementById(id);

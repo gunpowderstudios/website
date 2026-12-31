@@ -1,5 +1,6 @@
 // Live retail basket preparation. Separate from the sandbox and Box Packer.
 import {retailDeliveryPence} from './delivery.mjs?v=1';
+import {RETAIL_DELIVERY_NOTE} from './terms.mjs?v=1';
 import {vatSummary} from '../basket/vat.mjs?v=1';
 const STORAGE_KEY='gs-retail-live-basket-v1';
 const PENDING_KEY='gs-retail-live-pending-v1';
@@ -64,7 +65,7 @@ async function start(){
     el('delivery').textContent=count?(delivery?money(delivery):'Free'):'—';
     el('order-total').textContent=money(subtotal+delivery);
     el('included-vat').textContent=money(vatSummary(items,delivery).vat);
-    el('delivery-note').textContent='Free UK delivery on all orders.';
+    el('delivery-note').textContent=RETAIL_DELIVERY_NOTE;
     rows.innerHTML=items.length?items.map(p=>'<div class="basket-row"><img src="'+escapeText(url(p.image))+'" alt="" loading="lazy"><div class="item-info"><div class="item-head"><strong>'+escapeText(p.name)+'</strong><strong class="line-total">'+money(p.total)+'</strong></div><div class="item-controls"><div class="quantity"><button type="button" data-cart-id="'+escapeText(p.id)+'" data-delta="-1" aria-label="Decrease '+escapeText(p.name)+' quantity">−</button><span aria-label="Quantity">'+p.quantity+'</span><button type="button" data-cart-id="'+escapeText(p.id)+'" data-delta="1" aria-label="Increase '+escapeText(p.name)+' quantity"'+(p.quantity>=MAX_QUANTITY?' disabled':'')+'>+</button></div><button class="remove" type="button" data-cart-id="'+escapeText(p.id)+'" data-remove="true" aria-label="Remove '+escapeText(p.name)+'">Remove</button></div></div></div>').join(''):'<p class="empty">Your basket is empty. Add a game to get started.</p>';
     checkout.disabled=!CHECKOUT_ENDPOINT||!count||sending;
     updateAddButtons();

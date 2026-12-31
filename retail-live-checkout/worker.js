@@ -3,6 +3,7 @@ import {handleStripeWebhook,validEmail} from './notifications.mjs';
 import catalogue from '../shop/basket/catalogue.json';
 import {deliveryPence} from '../shop/basket/delivery.mjs';
 import {retailDeliveryPence,RETAIL_DELIVERY_POLICY} from '../shop/retail/delivery.mjs';
+import {RETAIL_TERMS_VERSION} from '../shop/retail/terms.mjs';
 import {vatSummary,vatRate} from '../shop/basket/vat.mjs';
 const origins=new Set(['https://www.gunpowderstudios.co.uk','https://gunpowderstudios.co.uk']);
 const returnPage='https://www.gunpowderstudios.co.uk/shop/retail/';
@@ -36,7 +37,7 @@ export function checkoutParameters(items,requestId=crypto.randomUUID()){
   const shippingPence=retailDeliveryPence(subtotal);
   const p=new URLSearchParams({mode:'payment','adaptive_pricing[enabled]':'false',success_url:returnPage+'?checkout=returned&session_id={CHECKOUT_SESSION_ID}',cancel_url:returnPage+'?checkout=cancelled','shipping_address_collection[allowed_countries][0]':'GB','shipping_options[0][shipping_rate_data][type]':'fixed_amount','shipping_options[0][shipping_rate_data][display_name]':shippingPence===0?'Free UK delivery':'UK delivery','shipping_options[0][shipping_rate_data][fixed_amount][amount]':String(shippingPence),'shipping_options[0][shipping_rate_data][fixed_amount][currency]':'gbp','payment_method_types[0]':'card'});
   const tax=vatSummary(items,shippingPence);
-  const metadata={order_channel:'gunpowder_retail_live_v1',order_reference:'GS-L-'+requestId.replaceAll('-','').toUpperCase(),order_items:JSON.stringify(items.map(i=>[i.id,i.quantity,i.price])),delivery_policy:RETAIL_DELIVERY_POLICY,vat_scheme:'uk_inclusive_live_v1',vat_20_goods_gross_pence:tax.standardGoods,vat_0_goods_gross_pence:tax.zeroGoods,vat_20_delivery_gross_pence:tax.standardDelivery,vat_0_delivery_gross_pence:tax.zeroDelivery,vat_goods_pence:tax.goodsVat,vat_delivery_pence:tax.deliveryVat,vat_included_pence:tax.vat,order_total_gbp_pence:tax.total,net_gbp_pence:tax.net};
+  const metadata={order_channel:'gunpowder_retail_live_v1',order_reference:'GS-L-'+requestId.replaceAll('-','').toUpperCase(),order_items:JSON.stringify(items.map(i=>[i.id,i.quantity,i.price])),delivery_policy:RETAIL_DELIVERY_POLICY,retail_terms_version:RETAIL_TERMS_VERSION,vat_scheme:'uk_inclusive_live_v1',vat_20_goods_gross_pence:tax.standardGoods,vat_0_goods_gross_pence:tax.zeroGoods,vat_20_delivery_gross_pence:tax.standardDelivery,vat_0_delivery_gross_pence:tax.zeroDelivery,vat_goods_pence:tax.goodsVat,vat_delivery_pence:tax.deliveryVat,vat_included_pence:tax.vat,order_total_gbp_pence:tax.total,net_gbp_pence:tax.net};
   for(const [key,value] of Object.entries(metadata)){
     p.set('metadata['+key+']',String(value));
     p.set('payment_intent_data[metadata]['+key+']',String(value));
@@ -74,11 +75,12 @@ export function verifiedOrder(session,products=catalogue){
   const vat=Number(m.vat_included_pence),total=Number(m.order_total_gbp_pence);
   const tax=vatSummary(items,shipping);
   const expected={vat_20_goods_gross_pence:tax.standardGoods,vat_0_goods_gross_pence:tax.zeroGoods,vat_20_delivery_gross_pence:tax.standardDelivery,vat_0_delivery_gross_pence:tax.zeroDelivery,vat_goods_pence:tax.goodsVat,vat_delivery_pence:tax.deliveryVat,vat_included_pence:tax.vat,order_total_gbp_pence:tax.total,net_gbp_pence:tax.net};
+  if(m.retail_terms_version!==undefined&&m.retail_terms_version!==RETAIL_TERMS_VERSION)throw new Error('Unknown retail terms version');
   if(m.vat_scheme!=='uk_inclusive_live_v1'||Object.entries(expected).some(([k,v])=>m[k]!==String(v)))throw new Error('VAT metadata mismatch');
   // Keep verification compatible with any sessions created before the free-delivery policy.
   const expectedDelivery=m.delivery_policy===RETAIL_DELIVERY_POLICY?retailDeliveryPence(subtotal):m.delivery_policy===undefined?deliveryPence(subtotal):null;
   if(![subtotal,shipping,vat,total].every(n=>Number.isSafeInteger(n)&&n>=0)||shipping!==expectedDelivery||vat!==vatSummary(items,shipping).vat||total!==subtotal+shipping||session.amount_subtotal!==subtotal||session.amount_total!==total)throw new Error('Order totals do not match');
-  return{status:'paid',reference:m.order_reference,items,subtotal,shipping,total,vat};
+  return{status:'paid',reference:m.order_reference,items,subtotal,shipping,total,vat,termsVersion:m.retail_terms_version||null};
 }
 async function boundedText(request,max){
   if(Number(request.headers.get('Content-Length'))>max)throw new Error('Request too large');

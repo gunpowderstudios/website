@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const source='const catalogue = '+read('../shop/basket/catalogue.json')+';\n'+['../shop/basket/delivery.mjs','../shop/retail/delivery.mjs','../shop/basket/vat.mjs','./notifications.mjs'].map(p=>read(p).replaceAll('export ','')).join('\n')+'\n'+read('./worker.js').replace(/^import .*\n/gm,'');
+const source='const catalogue = '+read('../shop/basket/catalogue.json')+';\n'+['../shop/basket/delivery.mjs','../shop/retail/delivery.mjs','../shop/retail/terms.mjs','../shop/basket/vat.mjs','./notifications.mjs'].map(p=>read(p).replace(/^import .*\n/gm,'').replaceAll('export ','')).join('\n')+'\n'+read('./worker.js').replace(/^import .*\n/gm,'');
 const {default:worker,validateItems,checkoutParameters,verifiedOrder}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const sql=new DatabaseSync(':memory:');sql.exec(read('./orders-schema.sql'));
 const db={prepare(query){return{first:async()=>sql.prepare(query).get()}}};
@@ -21,7 +21,7 @@ globalThis.fetch=async(url,init)=>{
     assert.equal(p.get('shipping_address_collection[allowed_countries][0]'),'GB');
     assert.equal(p.get('shipping_options[0][shipping_rate_data][fixed_amount][amount]'),'0');
     assert.equal(p.get('shipping_options[0][shipping_rate_data][display_name]'),'Free UK delivery');
-    assert.equal(metadata.delivery_policy,'uk_free_v1');
+    assert.equal(metadata.delivery_policy,'uk_free_v1');assert.equal(metadata.retail_terms_version,'uk_retail_2026_12_31');
     assert.equal(p.get('success_url').split('?')[0],'https://www.gunpowderstudios.co.uk/shop/retail/');
     const id='cs_live_'+('X'.repeat(40));
     session={id,object:'checkout.session',mode:'payment',livemode:true,metadata,client_reference_id:metadata.order_reference,currency:'gbp',status:'complete',payment_status:'paid',amount_subtotal:4499,amount_total:4499,customer_details:{email:'buyer@example.com',name:'Sensitive name'}};

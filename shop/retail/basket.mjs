@@ -1,6 +1,6 @@
 // Live retail basket preparation. Separate from the sandbox and Box Packer.
 import {retailDeliveryPence} from './delivery.mjs?v=1';
-import {RETAIL_DELIVERY_NOTE} from './terms.mjs?v=1';
+import {RETAIL_DELIVERY_NOTE} from './terms.mjs?v=2';
 import {vatSummary} from '../basket/vat.mjs?v=1';
 const STORAGE_KEY='gs-retail-live-basket-v1';
 const PENDING_KEY='gs-retail-live-pending-v1';

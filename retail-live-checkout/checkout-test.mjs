@@ -21,7 +21,7 @@ globalThis.fetch=async(url,init)=>{
     assert.equal(p.get('shipping_address_collection[allowed_countries][0]'),'GB');
     assert.equal(p.get('shipping_options[0][shipping_rate_data][fixed_amount][amount]'),'0');
     assert.equal(p.get('shipping_options[0][shipping_rate_data][display_name]'),'Free UK delivery');
-    assert.equal(metadata.delivery_policy,'uk_free_v1');assert.equal(metadata.retail_terms_version,'uk_retail_2026_12_31');
+    assert.equal(metadata.delivery_policy,'uk_free_v1');assert.equal(metadata.retail_terms_version,'uk_retail_2026_12_31_v2');
     assert.equal(p.get('success_url').split('?')[0],'https://www.gunpowderstudios.co.uk/shop/retail/');
     const id='cs_live_'+('X'.repeat(40));
     session={id,object:'checkout.session',mode:'payment',livemode:true,metadata,client_reference_id:metadata.order_reference,currency:'gbp',status:'complete',payment_status:'paid',amount_subtotal:4499,amount_total:4499,customer_details:{email:'buyer@example.com',name:'Sensitive name'}};
@@ -50,6 +50,7 @@ for(const lines of [[{id:'book-paper',quantity:1}],[{id:'bod',quantity:2}],[{id:
   assert.equal(params.get('shipping_options[0][shipping_rate_data][fixed_amount][amount]'),'0');
   assert.equal(params.get('metadata[delivery_policy]'),'uk_free_v1');
 }
+const earlierTerms=structuredClone(session);earlierTerms.metadata.retail_terms_version="uk_retail_2026_12_31";assert.equal(verifiedOrder(earlierTerms).termsVersion,"uk_retail_2026_12_31");
 const legacy=structuredClone(session);
 delete legacy.metadata.delivery_policy;
 Object.assign(legacy.metadata,{vat_20_delivery_gross_pence:'399',vat_delivery_pence:'67',vat_included_pence:'817',order_total_gbp_pence:'4898',net_gbp_pence:'4081'});

@@ -1,4 +1,4 @@
-import {RETAIL_TERMS_VERSION,RETAIL_TERMS_TEXT} from '../shop/retail/terms.mjs';
+import {retailTermsText} from '../shop/retail/terms.mjs';
 // Live-only webhook and private order ledger. Independent from the sandbox.
 const MAX_WEBHOOK_BYTES=256000;
 // Brevo retains idempotency keys for 15 minutes; leave time for network latency.
@@ -35,7 +35,7 @@ async function readWebhook(request){
 export function orderEmail(order,kind,sessionId){
   const lines=order.items.map(i=>i.quantity+' × '+i.name+' — '+gbp(i.price*i.quantity));
   const summary=['Order reference: '+order.reference,'',...lines,'','Items: '+gbp(order.subtotal),'UK delivery: '+gbp(order.shipping),'Total: '+gbp(order.total),'Of which VAT (included): '+gbp(order.vat)];
-  if(kind==='customer')return{subject:'Gunpowder Studios order '+order.reference,text:['Thank you for your order!','Your payment has been confirmed. We will prepare your order for dispatch.','',...summary,'','This is your order confirmation, not a VAT invoice. For help, contact info@gunpowderstudios.co.uk.','Gunpowder Studios Ltd',...(order.termsVersion===RETAIL_TERMS_VERSION?['','Your retail sales terms and cancellation information:',RETAIL_TERMS_TEXT]:[])].join('\n')};
+  if(kind==='customer')return{subject:'Gunpowder Studios order '+order.reference,text:['Thank you for your order!','Your payment has been confirmed. We will prepare your order for dispatch.','',...summary,'','This is your order confirmation, not a VAT invoice. For help, contact info@gunpowderstudios.co.uk.','Gunpowder Studios Ltd',...(retailTermsText(order.termsVersion)?['','Your retail sales terms and cancellation information:',retailTermsText(order.termsVersion)]:[])].join('\n')};
   if(kind==='staff')return{subject:'New Gunpowder Studios retail order '+order.reference,text:['A retail payment has been verified. Check the delivery address in Stripe, arrange dispatch and update stock manually.','',...summary,'','View securely in Stripe:','https://dashboard.stripe.com/payments','','Search Stripe for the order reference above. Customer and delivery details remain in Stripe.'].join('\n')};
   throw new Error('Unknown email');
 }

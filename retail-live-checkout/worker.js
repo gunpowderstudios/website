@@ -3,7 +3,7 @@ import {handleStripeWebhook,validEmail} from './notifications.mjs';
 import catalogue from '../shop/basket/catalogue.json';
 import {deliveryPence} from '../shop/basket/delivery.mjs';
 import {retailDeliveryPence,RETAIL_DELIVERY_POLICY} from '../shop/retail/delivery.mjs';
-import {RETAIL_TERMS_VERSION} from '../shop/retail/terms.mjs';
+import {RETAIL_TERMS_VERSION,retailTermsText} from '../shop/retail/terms.mjs';
 import {vatSummary,vatRate} from '../shop/basket/vat.mjs';
 const origins=new Set(['https://www.gunpowderstudios.co.uk','https://gunpowderstudios.co.uk']);
 const returnPage='https://www.gunpowderstudios.co.uk/shop/retail/';
@@ -75,7 +75,7 @@ export function verifiedOrder(session,products=catalogue){
   const vat=Number(m.vat_included_pence),total=Number(m.order_total_gbp_pence);
   const tax=vatSummary(items,shipping);
   const expected={vat_20_goods_gross_pence:tax.standardGoods,vat_0_goods_gross_pence:tax.zeroGoods,vat_20_delivery_gross_pence:tax.standardDelivery,vat_0_delivery_gross_pence:tax.zeroDelivery,vat_goods_pence:tax.goodsVat,vat_delivery_pence:tax.deliveryVat,vat_included_pence:tax.vat,order_total_gbp_pence:tax.total,net_gbp_pence:tax.net};
-  if(m.retail_terms_version!==undefined&&m.retail_terms_version!==RETAIL_TERMS_VERSION)throw new Error('Unknown retail terms version');
+  if(m.retail_terms_version!==undefined&&!retailTermsText(m.retail_terms_version))throw new Error('Unknown retail terms version');
   if(m.vat_scheme!=='uk_inclusive_live_v1'||Object.entries(expected).some(([k,v])=>m[k]!==String(v)))throw new Error('VAT metadata mismatch');
   // Keep verification compatible with any sessions created before the free-delivery policy.
   const expectedDelivery=m.delivery_policy===RETAIL_DELIVERY_POLICY?retailDeliveryPence(subtotal):m.delivery_policy===undefined?deliveryPence(subtotal):null;
